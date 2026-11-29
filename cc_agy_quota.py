@@ -89,6 +89,12 @@ class Guard:
         if self.state.get("notified") and self.bridge is not None:
             self.bridge.limit_held = (self.state.get("last_pause") or {}).get("resume_at") or True
 
+    def active_windows(self):
+        with self.lock:
+            if not self.state.get("notified"):
+                return []
+            return list((self.state.get("last_pause") or {}).get("windows") or [])
+
     def fallback(self, value, override=False):
         previous = self.state.get("last_pause") or {}
         if previous.get("resume_at") and time.time() > previous["resume_at"] + 120:
@@ -117,6 +123,7 @@ class Guard:
             self.finishing = False
 
             if pause.get("active"):
+                self.state.pop("resume_pending_since", None)
                 self.state["last_pause"] = {
                     k: v for k, v in pause.items() if k not in ("label", "resume_label", "accounts")
                 }
@@ -134,20 +141,35 @@ class Guard:
                                 os.kill(row["pid"], signal.SIGSTOP)
                         except ProcessLookupError:
                             pass
+                now_ts = time.time()
+                last_n = float(self.state.get("last_pause_notice_at") or 0)
                 self.state["notified"] = True
-                self._save()
                 if not was and self.bridge is not None and not getattr(self.bridge, "limit_held", None):
-                    kind_txt = "достигнут лимит 100%" if pause.get("hard") else "достигнут порог лимита"
-                    self.bridge._notice_async(
-                        f"⏸ Antigravity: {kind_txt}. Работа приостановлена, беседа сохранена. "
-                        "Новые сообщения копятся в очереди до сброса окна или отключения паузы."
-                    )
+                    if now_ts - last_n >= 300:
+                        kind_txt = "достигнут лимит 100%" if pause.get("hard") else "достигнут порог лимита"
+                        self.bridge._notice_async(
+                            f"⏸ Antigravity: {kind_txt}. Работа приостановлена, беседа сохранена. "
+                            "Новые сообщения копятся в очереди до сброса окна или отключения паузы."
+                        )
+                        self.state["last_pause_notice_at"] = now_ts
+                self._save()
                 if self.bridge is not None:
                     self.bridge.limit_held = pause.get("resume_at") or True
                 return
 
             if pause.get("unknown"):
                 return
+
+            manual_override = bool(getattr(self.limits, "state", {}).get("pause_override"))
+            if was and not manual_override:
+                now_ts = time.time()
+                pending_since = float(self.state.get("resume_pending_since") or 0)
+                if not pending_since:
+                    self.state["resume_pending_since"] = now_ts
+                    self._save()
+                    return
+                if now_ts - pending_since < 15.0:
+                    return
 
             for row in rows:
                 try:

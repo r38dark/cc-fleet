@@ -29,16 +29,19 @@ def real_limit(account):
     return True, (max(ts) if ts else None), [w.get("mins") for w in full if w.get("mins")]
 
 
-def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None, grace=120):
-    """Окна, удерживающие Antigravity по порогам; override никогда не обходит 100%."""
+def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None, grace=120, held_windows=None):
+    """Окна, удерживающие Antigravity по порогам (с гистерезисом 2% на снятие); override никогда не обходит 100%."""
     now = time.time() if now is None else now
+    held_set = set(held_windows or ())
     held = []
     expired = False
     for w in account.get("windows") or []:
         m = w.get("mins")
         pct = w.get("pct")
         cap = 100 if override else threshold if m == 300 else weekly_cap if m == 10080 else 100
-        if not isinstance(pct, (int, float)) or not math.isfinite(pct) or pct < cap:
+        # Гистерезис 2% для мягкой паузы: не дёргаем паузу туда-сюда при колебаниях 98.9% <-> 99.0%
+        eff_cap = max(0, cap - 2) if (not override and cap < 100 and m in held_set) else cap
+        if not isinstance(pct, (int, float)) or not math.isfinite(pct) or pct < eff_cap:
             continue
         until = _iso_ts(w.get("resets_at"))
         if until is not None and now > until + grace:
@@ -49,12 +52,12 @@ def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None,
     return held, reported, expired
 
 
-def limit_pause_state(accounts, active, now=None, grace=120, threshold=90, weekly_cap=99, override=False):
+def limit_pause_state(accounts, active, now=None, grace=120, threshold=90, weekly_cap=99, override=False, held_windows=None):
     now = time.time() if now is None else now
     cur = next((a for a in accounts if a.get("slot") == active), None)
     if not cur or any(cur.get(k) for k in BAD) or not cur.get("ts") or now - cur["ts"] > 240:
         return {"active": False, "unknown": True}
-    held, reported, expired = policy_limit(cur, threshold, weekly_cap, override, now, grace)
+    held, reported, expired = policy_limit(cur, threshold, weekly_cap, override, now, grace, held_windows=held_windows)
     if not held and not reported:
         return {"active": False, "expired": expired, "override": override}
     mins = sorted({w["mins"] for w, _ in held if isinstance(w.get("mins"), int) and w["mins"] > 0})
@@ -272,7 +275,8 @@ class AccountLimits:
                     self.state.update(pause_override=False, override_slot="", override_until=0)
                     self.save()
                     override = False
-        value = limit_pause_state(rows, active, now, threshold=th, weekly_cap=cap, override=override)
+        held_wins = self.quota.active_windows() if (self.quota and hasattr(self.quota, "active_windows")) else None
+        value = limit_pause_state(rows, active, now, threshold=th, weekly_cap=cap, override=override, held_windows=held_wins)
         return self.quota.fallback(value, override) if self.quota and value.get("unknown") else value
 
     def limit_notice(self, now=None):

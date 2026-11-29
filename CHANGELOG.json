@@ -2,6 +2,24 @@
   "_comment": "История изменений для «⚙ Настройки → Обновления». Новые версии сверху. Каждый релиз добавляет сюда запись: v, date, ru/en {t: заголовок, p: до трёх коротких пунктов}.",
   "versions": [
     {
+      "v": "2.1.12",
+      "date": "2026-11-29",
+      "ru": {
+        "t": "Устранено мигание паузы по лимитам Antigravity и спам уведомлений",
+        "p": [
+          "Добавлен гистерезис 2% на снятие мягкой паузы Antigravity (пороги 90%/99% удерживаются до падения ниже 88%/97% или до сброса окна), чтобы колебания на границе порога не переключали паузу туда-сюда.",
+          "Добавлен антидребезг 15 секунд перед автоматическим снятием паузы (ручное отключение кнопкой по-прежнему срабатывает сразу) и защита от повторных уведомлений чаще чем раз в 5 минут."
+        ]
+      },
+      "en": {
+        "t": "Fix Antigravity quota pause oscillation and notification spam",
+        "p": [
+          "Added 2% hysteresis before clearing soft Antigravity quota pauses (90%/99% thresholds stay active until usage drops below 88%/97% or the window resets).",
+          "Added a 15-second debounce before automatic resume (manual override remains instant) and a 5-minute cooldown between repeated pause notices."
+        ]
+      }
+    },
+    {
       "v": "2.1.11",
       "date": "2026-11-29",
       "ru": {
