@@ -2,6 +2,26 @@
   "_comment": "История изменений для «⚙ Настройки → Обновления». Новые версии сверху. Каждый релиз добавляет сюда запись: v, date, ru/en {t: заголовок, p: до трёх коротких пунктов}.",
   "versions": [
     {
+      "v": "2.1.11",
+      "date": "2026-11-29",
+      "ru": {
+        "t": "Исправлено переключение effort у моделей Antigravity и таймаут старта при долгом ходе",
+        "p": [
+          "Согласован выбор модели и уровня рассуждений (effort): балансер, консоль и Telegram-мост больше не передают конфликтующий флаг --effort для моделей с суффиксом в id (например, gemini-4-hydrogen-medium), поэтому CLI больше не откатывается на Neon High.",
+          "В веб-меню и Telegram-кнопках отображаются только реально поддерживаемые выбранной моделью уровни effort, а текущий effort сохраняется при переключении семейства.",
+          "Таймер ожидания старта консоли Antigravity больше не истекает, пока CLI продолжает активно выполнять предыдущий ход."
+        ]
+      },
+      "en": {
+        "t": "Fix Antigravity effort switching and startup wait timeout during active turns",
+        "p": [
+          "Aligned model and reasoning effort resolution across balancer, console launcher, and Telegram bridge: suffixed models (e.g. gemini-4-hydrogen-medium) no longer receive a conflicting --effort flag, preventing fallback to Neon High.",
+          "Web UI and Telegram picker now display only effort levels supported by the selected model family and preserve the active effort when switching families.",
+          "Antigravity console startup deadline no longer expires while CLI is still busy finishing an active turn."
+        ]
+      }
+    },
+    {
       "v": "2.1.10",
       "date": "2026-11-28",
       "ru": {

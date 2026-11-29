@@ -196,20 +196,25 @@ function shortModel(raw){
  if(!raw)return 'По умолчанию';
  var s=String(raw).trim();
  var map={
+  'gemini-4-neon':'4 Neon',
   'gemini-4-neon-high':'4 Neon',
   'gemini-4-neon-xhigh':'4 Neon',
   'gemini-4-neon-medium':'4 Neon',
   'gemini-4-neon-low':'4 Neon',
+  'gemini-4-carbon':'4 Carbon',
   'gemini-4-carbon-high':'4 Carbon',
   'gemini-4-carbon-medium':'4 Carbon',
   'gemini-4-carbon-low':'4 Carbon',
+  'gemini-4-argon':'4 Argon',
   'gemini-4-argon-high':'4 Argon',
   'gemini-4-argon-medium':'4 Argon',
   'gemini-4-argon-low':'4 Argon',
+  'gemini-4-hydrogen':'4 Hydrogen',
   'gemini-4-hydrogen-high':'4 Hydrogen',
   'gemini-4-hydrogen-xhigh':'4 Hydrogen',
   'gemini-4-hydrogen-medium':'4 Hydrogen',
   'gemini-4-hydrogen-low':'4 Hydrogen',
+  'gemini-3.8-flash':'3.8 Flash',
   'gemini-3.8-flash-high':'3.8 Flash',
   'gemini-3.8-flash-medium':'3.8 Flash',
   'gemini-3.8-flash-low':'3.8 Flash',
@@ -631,37 +636,52 @@ function openQuickModel(anchor){
  var rt=(agySnap&&agySnap.runtime)||{};
  var curM=(rt.model||acc.model||'');
  var curE=(rt.effort||acc.effort||'high');
+ var effOrder=['low','medium','high','xhigh'];
+ function baseFam(id){return String(id||'').replace(/-(low|medium|high|xhigh|max)$/i,'');}
  var rawModels=(acc.models&&acc.models.length)?acc.models.filter(function(m){return m&&m.id&&m.id.indexOf('gemini-')===0;}):[];
  var dedup=[];
  if(rawModels.length){
   var byDisp={};
   rawModels.forEach(function(m){
-   var d=shortModel(m.name||m.id),isCurEff=m.id.toLowerCase().indexOf('-'+curE)>=0,isHigh=m.id.toLowerCase().indexOf('-high')>=0;
-   if(!byDisp[d]||(isCurEff&&byDisp[d].p<2)||(isHigh&&byDisp[d].p<1)){
-    byDisp[d]={m:m,d:d,p:isCurEff?2:isHigh?1:0};
-   }
+   var d=shortModel(m.name||m.id),fam=baseFam(m.id);
+   var sufM=m.id.toLowerCase().match(/-(low|medium|high|xhigh|max)$/);
+   var suf=sufM?sufM[1]:'';
+   if(!byDisp[d])byDisp[d]={fam:fam,d:d,effs:[]};
+   if(suf&&byDisp[d].effs.indexOf(suf)<0)byDisp[d].effs.push(suf);
   });
-  Object.keys(byDisp).forEach(function(d){dedup.push({id:byDisp[d].m.id,name:d});});
+  Object.keys(byDisp).forEach(function(d){
+   var item=byDisp[d];
+   var ordered=effOrder.filter(function(e){return item.effs.indexOf(e)>=0;});
+   dedup.push({id:item.fam,name:d,effs:ordered});
+  });
  }
  var models=dedup.length?dedup:[
-  {id:'gemini-4-neon-high',name:'4 Neon'},
-  {id:'gemini-4-carbon-high',name:'4 Carbon'},
-  {id:'gemini-4-argon-high',name:'4 Argon'},
-  {id:'gemini-4-hydrogen-high',name:'4 Hydrogen'},
-  {id:'gemini-pro-orchestrator-neon',name:'Orchestrator Neon'}
+  {id:'gemini-4-neon',name:'4 Neon',effs:['low','medium','high','xhigh']},
+  {id:'gemini-4-carbon',name:'4 Carbon',effs:['low','medium','high']},
+  {id:'gemini-4-argon',name:'4 Argon',effs:['low','medium','high']},
+  {id:'gemini-4-hydrogen',name:'4 Hydrogen',effs:['low','medium','high','xhigh']},
+  {id:'gemini-pro-orchestrator-neon',name:'Orchestrator Neon',effs:[]}
  ];
+ var curDisp=shortModel(curM).toLowerCase();
+ var activeEntry=models.find(function(m){return curM&&(baseFam(curM)===m.id||shortModel(m.name||m.id).toLowerCase()===curDisp);});
+ var availEff=activeEntry?activeEntry.effs:effOrder;
  var html='<div class="cxqh"><b>Модель Antigravity</b></div><div class="cxqlist">';
  models.forEach(function(m){
   var disp=shortModel(m.name||m.id);
-  var on=(curM===m.id||shortModel(curM).toLowerCase()===disp.toLowerCase());
+  var on=(curM&&(baseFam(curM)===m.id||curDisp===disp.toLowerCase()));
   html+='<button type="button" class="cxqm'+(on?' on':'')+'" data-m="'+esc(m.id)+'"><i class="cxqr"></i><span>'+esc(disp)+'</span></button>';
  });
  html+='<button type="button" class="cxqm'+(!curM?' on':'')+'" data-m="default"><i class="cxqr"></i><span>По умолчанию</span></button></div>';
- html+='<div class="cxqh" style="margin-top:10px"><b>Уровень рассуждений (effort)</b></div><div class="cxqeff">';
- ['low','medium','high','xhigh'].forEach(function(e){
-  html+='<button type="button" class="cxqe'+(curE===e?' on':'')+'" data-e="'+e+'">'+e+'</button>';
- });
- html+='</div>';
+ html+='<div class="cxqh" style="margin-top:10px"><b>Уровень рассуждений (effort)</b></div>';
+ if(availEff.length){
+  html+='<div class="cxqeff">';
+  availEff.forEach(function(e){
+   html+='<button type="button" class="cxqe'+(curE===e?' on':'')+'" data-e="'+e+'">'+e+'</button>';
+  });
+  html+='</div>';
+ }else{
+  html+='<div class="agy-msg" style="margin-top:4px;opacity:.75">Для этой модели effort не настраивается</div>';
+ }
  b.innerHTML=html;
  b.querySelectorAll('[data-m]').forEach(function(btn){
   btn.addEventListener('click',async function(){

@@ -308,6 +308,10 @@ def fetch_models(binary, force=False):
             "is_default": bool(default_name and default_name == name.lower()),
         })
     if models:
+        for item in models:
+            sup = supported_efforts(item["id"], available_models=models)
+            item["efforts"] = sup
+            item["default_effort"] = ("high" if "high" in sup else (sup[-1] if sup else ""))
         with _lock:
             _models_cache["models"] = models
             _models_cache["ts"] = time.time()
@@ -541,19 +545,136 @@ def get_context_stats(conv_id):
     return stats
 
 
+_EFFORT_SUFFIX_RE = re.compile(r"^(.*)-(low|medium|high|xhigh|max)$", re.IGNORECASE)
+_EFFORT_ORDER = ("low", "medium", "high", "xhigh", "max")
+_KNOWN_FAMILY_EFFORTS = {
+    "gemini-4-neon": ["low", "medium", "high", "xhigh"],
+    "gemini-4-hydrogen": ["low", "medium", "high", "xhigh"],
+    "gemini-4-carbon": ["low", "medium", "high"],
+    "gemini-4-argon": ["low", "medium", "high"],
+    "gemini-3.8-flash": ["low", "medium", "high"],
+    "claude-opus-5-5": ["low", "medium", "high"],
+    "claude-sonnet-5-5": ["low", "medium", "high"],
+    "gpt-oss-120b": ["medium"],
+    "gemini-pro-orchestrator-neon": [],
+    "gemini-pro-orchestrator": [],
+    "gemini-pro-orchestrator-argon": [],
+}
+
+
+def split_model_effort(model_id):
+    """Разбить id модели на (семейство, суффикс effort), например gemini-4-hydrogen-high -> (gemini-4-hydrogen, high)."""
+    raw = str(model_id or "").strip()
+    if not raw or raw.lower() in ("default", "reset"):
+        return "", ""
+    m = _EFFORT_SUFFIX_RE.match(raw)
+    if m and m.group(1):
+        return m.group(1), m.group(2).lower()
+    return raw, ""
+
+
+def supported_efforts(model_id, available_models=None):
+    """Вернуть список поддерживаемых уровней effort для семейства модели (из кэша CLI или известной таблицы)."""
+    fam, suf = split_model_effort(model_id)
+    if not fam:
+        return ["low", "medium", "high", "xhigh"]
+    fam_low = fam.lower()
+    models = available_models if available_models is not None else cached_models()
+    if models:
+        found = []
+        exact_no_suffix = False
+        for item in models:
+            mid = str((item or {}).get("id") or "").strip().lower()
+            if not mid:
+                continue
+            if mid == fam_low:
+                exact_no_suffix = True
+            if mid.startswith(fam_low + "-"):
+                tail = mid[len(fam_low) + 1:]
+                if tail in _EFFORT_ORDER and tail not in found:
+                    found.append(tail)
+        if found:
+            return [e for e in _EFFORT_ORDER if e in found]
+        if exact_no_suffix:
+            return []
+    if fam_low in _KNOWN_FAMILY_EFFORTS:
+        return list(_KNOWN_FAMILY_EFFORTS[fam_low])
+    if suf:
+        return ["low", "medium", "high", "xhigh"] if suf == "xhigh" else ["low", "medium", "high"]
+    return []
+
+
+def resolve_model_effort(model, effort="", available_models=None):
+    """Согласовать (model, effort) для agy CLI.
+
+    Возвращает (resolved_model, resolved_effort, cli_effort):
+    - для моделей с суффиксом effort в id (gemini-4-hydrogen-medium) флаг --effort не передаётся,
+      чтобы исключить конфликт CLI (--model ...-high conflicts with --effort=...).
+    - для моделей без effort (Orchestrator) effort очищается.
+    - при пустой модели (default) передаётся только --effort.
+    """
+    eff = str(effort or "").strip().lower()
+    if eff in ("default", "reset"):
+        eff = ""
+    fam, suf = split_model_effort(model)
+    if not fam:
+        return "", eff, eff
+    sup = supported_efforts(fam, available_models=available_models)
+    if not sup:
+        return fam, "", ""
+    want = eff or suf or ("high" if "high" in sup else sup[-1])
+    if want in sup:
+        chosen = want
+    elif want in ("max", "xhigh"):
+        chosen = sup[-1]
+    elif want == "low":
+        chosen = sup[0]
+    else:
+        chosen = "high" if "high" in sup else sup[-1]
+    return f"{fam}-{chosen}", chosen, ""
+
+
 def set_prefs(model=None, effort=None, sub_until=None, label=None):
+    cur = load_meta()
+    cur_m = str(cur.get("model") or "").strip()
+    cur_e = str(cur.get("effort") or "").strip().lower()
     updates = {}
-    if model is not None:
-        m = str(model).strip()
-        updates["model"] = "" if m.lower() in ("default", "reset") else m
     if effort is not None:
         e = str(effort).strip().lower()
         if e in ("", "default", "reset"):
-            updates["effort"] = ""
-        elif e in ("low", "medium", "high", "xhigh", "max"):
-            updates["effort"] = e
+            eff_in = ""
+        elif e in _EFFORT_ORDER:
+            eff_in = e
         else:
             return False, "Уровень effort должен быть: low, medium, high, xhigh, max или default."
+    else:
+        eff_in = None
+
+    if model is not None:
+        m = str(model).strip()
+        if m.lower() in ("", "default", "reset"):
+            target_e = cur_e if eff_in is None else eff_in
+            rm, reff, _ = resolve_model_effort("", target_e)
+            updates["model"] = rm
+            updates["effort"] = reff
+        else:
+            fam, suf = split_model_effort(m)
+            # Если передано базовое имя семейства (gemini-4-hydrogen) без суффикса — сохраняем текущий effort.
+            target_e = eff_in if eff_in is not None else (suf if suf else cur_e)
+            rm, reff, _ = resolve_model_effort(fam, target_e)
+            updates["model"] = rm
+            updates["effort"] = reff
+    elif eff_in is not None:
+        if cur_m and eff_in:
+            sup = supported_efforts(cur_m)
+            if not sup:
+                return False, f"Для модели {cur_m} уровень effort не настраивается."
+            if eff_in not in sup:
+                return False, f"Для выбранной модели доступны только уровни: {', '.join(sup)}."
+        rm, reff, _ = resolve_model_effort(cur_m, eff_in)
+        updates["model"] = rm
+        updates["effort"] = reff
+
     if sub_until is not None:
         norm = normalize_sub_until(sub_until)
         if norm is None:

@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import secrets
 import struct
 import subprocess
 import termios
@@ -37,6 +38,9 @@ PROMPT_WAIT = 20.0
 START_WAIT = 35.0
 ENTER_RETRY = 2.5
 PASTE_DELAY = 0.14
+PROMPT_INLINE_MAX_BYTES = 900   # agy CLI 1.5.19 свёртывает длинную bracketed paste в <truncated N bytes>
+PROMPT_INLINE_MAX_LINES = 10
+PROMPT_KEEP_SEC = 7 * 86400
 POLL = 0.10
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
@@ -203,8 +207,9 @@ def _start_locked(conv_id=None, workdir=None, model=None, effort=None, restartin
     except Exception:
         pass
     cid = prev.get("conv_id") if conv_id is None else conv_id
-    mod = ameta.get("model", "") if model is None else model
-    eff = ameta.get("effort", "") if effort is None else effort
+    raw_mod = ameta.get("model", "") if model is None else model
+    raw_eff = ameta.get("effort", "") if effort is None else effort
+    mod, eff, cli_eff = cc_agy.resolve_model_effort(raw_mod, raw_eff)
 
     os.makedirs(_dir(), exist_ok=True)
     log_path = _log()
@@ -235,8 +240,8 @@ def _start_locked(conv_id=None, workdir=None, model=None, effort=None, restartin
         agy_args.extend(["--conversation", str(cid)])
     if mod:
         agy_args.extend(["--model", str(mod)])
-    if eff:
-        agy_args.extend(["--effort", str(eff)])
+    if cli_eff:
+        agy_args.extend(["--effort", str(cli_eff)])
 
     script = 'stty cols "$1" rows "$2"; shift 2; exec "$@"'
     screen_cmd = [
@@ -354,8 +359,9 @@ def ensure(workdir=None, conv_id=None, model=None, effort=None):
         if not os.path.isdir(cwd):
             cwd = "/root"
         cid = (meta.get("conv_id") or "") if conv_id is None else (conv_id or "")
-        mod = (ameta.get("model") or "") if model is None else (model or "")
-        eff = (ameta.get("effort") or "") if effort is None else (effort or "")
+        raw_mod = (ameta.get("model") or "") if model is None else (model or "")
+        raw_eff = (ameta.get("effort") or "") if effort is None else (effort or "")
+        mod, eff, _ = cc_agy.resolve_model_effort(raw_mod, raw_eff)
         same = (
             bool(pid)
             and os.path.realpath(meta.get("workdir") or "") == os.path.realpath(cwd)
@@ -400,8 +406,9 @@ def apply_plan():
             return True, ""
         cid = "" if pending.get("new_session") else (pending.get("conv_id") if "conv_id" in pending else meta.get("conv_id") or "")
         cwd = pending.get("workdir") or meta.get("workdir") or WORKDIR()
-        mod = pending.get("model") if "model" in pending else meta.get("model") or ""
-        eff = pending.get("effort") if "effort" in pending else meta.get("effort") or ""
+        raw_mod = pending.get("model") if "model" in pending else meta.get("model") or ""
+        raw_eff = pending.get("effort") if "effort" in pending else meta.get("effort") or ""
+        mod, eff, _ = cc_agy.resolve_model_effort(raw_mod, raw_eff)
         meta["pending_settings"] = {}
         meta["restarting"] = True
         _save_meta(meta)
@@ -445,6 +452,36 @@ def _paste_text(text):
     if cleaned[:1] in ("/", "!", "@"):
         cleaned = "» " + cleaned
     return cleaned
+
+
+def _spill_long_prompt(text):
+    """Вынести длинный ввод в файл agy_inbox/prompts/, чтобы TUI agy не обрезал середину при bracketed paste."""
+    if not text:
+        return text
+    raw = text.encode("utf-8")
+    lines_cnt = text.count("\n") + 1
+    if len(raw) <= PROMPT_INLINE_MAX_BYTES and lines_cnt <= PROMPT_INLINE_MAX_LINES:
+        return text
+    try:
+        pdir = Path(BASE) / "agy_inbox" / "prompts"
+        pdir.mkdir(parents=True, exist_ok=True)
+        cutoff = time.time() - PROMPT_KEEP_SEC
+        for old in pdir.glob("msg_*.txt"):
+            try:
+                if old.stat().st_mtime < cutoff:
+                    old.unlink()
+            except OSError:
+                pass
+        dest = pdir / f"msg_{time.strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(4)}.txt"
+        dest.write_text(text, encoding="utf-8")
+        preview = re.sub(r"\s+", " ", text).strip()[:140]
+        return (
+            f"[Длинное сообщение пользователя ({len(raw)} байт, {lines_cnt} строк) "
+            f"сохранено целиком в файл: {dest} — обязательно прочитай его полностью через read_file перед ответом.]\n"
+            f"Начало: {preview}"
+        )
+    except OSError:
+        return text
 
 
 def _paste(text):
@@ -520,12 +557,12 @@ def send_input(text, request_id=None):
                 return False, "Консоль Antigravity недоступна."
             if args:
                 time.sleep(0.25)
-                ok = _paste(args)
+                ok = _paste(_spill_long_prompt(args))
                 return ok, ("Команда передана в консоль Antigravity." if ok else "Не удалось передать аргументы команды.")
             time.sleep(0.25)
             r2 = _ctl(["-S", NAME, "-p", "0", "-X", "stuff", "\r"])
             return r2.returncode == 0, ("Команда передана в консоль Antigravity." if r2.returncode == 0 else "Консоль не приняла Enter.")
-    ok = _paste(cleaned)
+    ok = _paste(_spill_long_prompt(cleaned))
     return ok, ("Ввод передан в консоль Antigravity." if ok else "Не удалось передать ввод в консоль Antigravity.")
 
 
@@ -641,7 +678,7 @@ def _remember_conv(conv_id):
 
 def ask(prompt, abort=None, timeout=600, workdir=None, conv_id=None, on_conv_id=None):
     """Send prompt from Telegram into interactive agy screen and return (reply, conv_id)."""
-    text = _paste_text(prompt)
+    text = _spill_long_prompt(_paste_text(prompt))
     if not text:
         raise ConsoleError("Пустое сообщение.")
     with _ask_lock:
@@ -670,6 +707,7 @@ def ask(prompt, abort=None, timeout=600, workdir=None, conv_id=None, on_conv_id=
         retried_enter = False
         start_deadline = sent_at + START_WAIT
         turn_deadline = sent_at + timeout
+        max_deadline = sent_at + max(timeout * 6, 10800)
         last_tick = time.time()
 
         while True:
@@ -685,6 +723,7 @@ def ask(prompt, abort=None, timeout=600, workdir=None, conv_id=None, on_conv_id=
                 # Freeze deadline clocks while SIGSTOPped by quota guard
                 start_deadline += dt_step
                 turn_deadline += dt_step
+                max_deadline += dt_step
                 time.sleep(0.4)
                 continue
 
@@ -703,11 +742,15 @@ def ask(prompt, abort=None, timeout=600, workdir=None, conv_id=None, on_conv_id=
 
             if tpath is not None:
                 events, offset = _read_events(tpath, offset)
+                if events and seen_input:
+                    # Продлеваем таймер бездействия при каждом живом событии транскрипта
+                    turn_deadline = min(max_deadline, max(turn_deadline, now + timeout))
                 for ev in events:
                     ev_type = ev.get("type")
                     if not seen_input:
                         if ev_type == "USER_INPUT":
                             seen_input = True
+                            turn_deadline = min(max_deadline, max(turn_deadline, now + timeout))
                         continue
                     if ev_type == "PLANNER_RESPONSE":
                         tcs = ev.get("tool_calls") or []

@@ -753,27 +753,30 @@ class Bridge:
 
     def _model_kb(self):
         meta = cc_agy.load_meta()
-        cur_m = meta.get("model") or ""
-        cur_e = meta.get("effort") or ""
+        cur_m, cur_e, _ = cc_agy.resolve_model_effort(meta.get("model") or "", meta.get("effort") or "")
+        cur_fam, _ = cc_agy.split_model_effort(cur_m)
         models = [
-            ("Gemini 4 Neon", "gemini-4-neon-high"),
-            ("Gemini 4 Carbon", "gemini-4-carbon-high"),
-            ("Gemini 4 Hydrogen", "gemini-4-hydrogen-high"),
+            ("Gemini 4 Neon", "gemini-4-neon"),
+            ("Gemini 4 Carbon", "gemini-4-carbon"),
+            ("Gemini 4 Argon", "gemini-4-argon"),
+            ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
             ("Orchestrator (Neon)", "gemini-pro-orchestrator-neon"),
         ]
         rows, row = [], []
-        for label, mid in models:
-            mark = "✅ " if cur_m == mid else ""
-            row.append({"text": f"{mark}{label}", "callback_data": f"cb:set_model:{mid}"})
+        for label, fam in models:
+            mark = "✅ " if cur_fam == fam else ""
+            row.append({"text": f"{mark}{label}", "callback_data": f"cb:set_model:{fam}"})
             if len(row) == 2:
                 rows.append(row)
                 row = []
         if row:
             rows.append(row)
-        rows.append([
-            {"text": ("✅ " if cur_e == e else "") + e, "callback_data": f"cb:set_effort:{e}"}
-            for e in ("low", "medium", "high", "xhigh")
-        ])
+        sup_eff = cc_agy.supported_efforts(cur_m)
+        if sup_eff:
+            rows.append([
+                {"text": ("✅ " if cur_e == e else "") + e, "callback_data": f"cb:set_effort:{e}"}
+                for e in sup_eff
+            ])
         rows.append([
             {"text": "↩️ По умолчанию", "callback_data": "cb:set_model:default"},
             {"text": "📊 Лимиты", "callback_data": "cb:limits"},
@@ -1036,9 +1039,13 @@ class Bridge:
             cli.send_text(int(cid), "### 🤖 Выбор модели и уровня размышлений", reply_markup=self._model_kb())
         elif data.startswith("cb:set_model:"):
             val = data.split(":", 2)[2]
-            cc_agy.set_prefs(model=val)
-            CONSOLE.request_settings({"model": "" if val == "default" else val})
-            ack(f"✅ Модель: {val}")
+            ok, msg_txt = cc_agy.set_prefs(model=val)
+            if not ok:
+                ack(f"⚠️ {msg_txt}")
+                return
+            after = cc_agy.load_meta()
+            CONSOLE.request_settings({"model": after.get("model", ""), "effort": after.get("effort", "")})
+            ack(f"✅ Модель: {after.get('model') or 'default'}")
             if mid:
                 try:
                     cli.call("editMessageReplyMarkup", {"chat_id": int(cid), "message_id": mid, "reply_markup": self._model_kb()}, timeout=15)
@@ -1046,9 +1053,13 @@ class Bridge:
                     pass
         elif data.startswith("cb:set_effort:"):
             val = data.split(":", 2)[2]
-            cc_agy.set_prefs(effort=val)
-            CONSOLE.request_settings({"effort": val})
-            ack(f"✅ Effort: {val}")
+            ok, msg_txt = cc_agy.set_prefs(effort=val)
+            if not ok:
+                ack(f"⚠️ {msg_txt}")
+                return
+            after = cc_agy.load_meta()
+            CONSOLE.request_settings({"model": after.get("model", ""), "effort": after.get("effort", "")})
+            ack(f"✅ {after.get('model') or 'default'} · {after.get('effort') or 'default'}")
             if mid:
                 try:
                     cli.call("editMessageReplyMarkup", {"chat_id": int(cid), "message_id": mid, "reply_markup": self._model_kb()}, timeout=15)
