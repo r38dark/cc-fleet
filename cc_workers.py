@@ -139,15 +139,18 @@ class Workers:
                 label += ' · лимит исчерпан'
             if remote_on and e == 'claude':
                 st, label = 'pause', 'Claude DEV · на паузе (работает Claude PROD)'
-            if e=='codex':
-                rotation=self.ns.get('CODEX_LIMITS')
-                quota=rotation.limit_pause() if rotation and hasattr(rotation,'limit_pause') else {}
-                if quota.get('active'):
-                    st='limit' if quota.get('hard') else 'pause';label+=' · '+('лимит исчерпан' if st=='limit' else 'пауза по лимитам')
             out[e] = dict(state=st, text=AG_TEXT[st], label=label)
         pst = 'run' if remote_on else 'pause'
         out['prod'] = dict(state=pst, text=AG_TEXT[pst],
                            label='Claude PROD · работает' if remote_on else 'Claude PROD · на паузе')
+        read_claude_quota = self.ns.get('pause_state')
+        if read_claude_quota:
+            for engine, quota in (read_claude_quota().get('claude_limits') or {}).items():
+                if quota.get('waiting'):
+                    out[engine] = dict(state='pause', text=AG_TEXT['pause'], label='Claude · пауза по лимитам')
+        rotation = self.ns.get('CODEX_LIMITS')
+        if rotation and rotation.dispatch_pause().get('active'):
+            out['codex'] = dict(state='pause', text=AG_TEXT['pause'], label='Codex · пауза по лимитам')
         # не подключённый Codex — «призрачная» плитка с предложением установить, а не «работает»
         if not self.codex_linked():
             out['codex'] = dict(state='unlinked', text=AG_TEXT['unlinked'], label='Codex · не подключён')

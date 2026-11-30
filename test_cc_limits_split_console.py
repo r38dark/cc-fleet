@@ -102,7 +102,7 @@ class Page(unittest.TestCase):
         self.assertIn("function renderComps(ks){", L.PAGE)
         self.assertIn("renderHeads(ks);\n renderComps(ks);", L.PAGE)
         # общее окно скрыто, пока окна частей на месте
-        self.assertIn(".termwrap.tsplit.tpcomps-on>#fleetConsoleForm,.termwrap.tsplit.tpcomps-on>.fleet-input-status{display:none!important}", L.PAGE)
+        self.assertIn(".termwrap.tsplit.tpcomps-on>#fleetConsoleForm{display:none!important}", L.PAGE)
 
     def test_selected_part_has_a_muted_green_frame_only(self):
         # у частей консоли — приглушённо-зелёная рамка только выбранной (серые рамки частей убраны, владелец 62486);
@@ -141,7 +141,7 @@ class Page(unittest.TestCase):
     def test_split_keeps_the_console_block_height(self):
         # общее окно ввода со строкой статуса выше окон частей на 39px: добавлены к экрану, «Активные аккаунты» остаются на месте
         # высота как у одной консоли (+48 px строки третьего агента, отданной консоли) + шапка части 39 px
-        self.assertIn("height:calc(clamp(408px,calc(41dvh + 48px),558px) + 39px)", L.PAGE)
+        self.assertIn("height:calc(clamp(440px,calc(41dvh + 80px),590px) + 39px)", L.PAGE)
         self.assertIn("height:calc(clamp(388px,calc(100dvh - 382px),688px) + 39px)", L.PAGE)
         self.assertIn("height:calc(clamp(368px,calc(100dvh - 422px),658px) + 39px)", L.PAGE)
 

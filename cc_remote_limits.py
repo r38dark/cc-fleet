@@ -35,32 +35,44 @@ def agent_limits(local, snapshot, remote, remote_pause=None, now=None):
         fresh = not local.get("stale")
         confirmed = bool(state.get("active") and not state.get("override"))
 
-    session = (row.get("five_hour") or {}).get("pct")
-    week_pct = (row.get("seven_day") or {}).get("pct")
-    known = fresh and not row.get("error") and all(isinstance(v, (float, int)) for v in (session, week_pct))
-    if not known:
-        return {engine: dict(window="pause", pct=None, threshold=None, resume_at=state.get("resume_at") or 0,
-                             waiting=True, override=False, can_override=False)} if confirmed else {}
-    available, until, held = cc_avail.availability(row, threshold, cap, now)
-    if available or row.get("plan") == "free":
-        return {}
+    known_row = {}
+    if fresh and not row.get("error") and row.get("plan") != "free":
+        for key in ("five_hour", "seven_day"):
+            window = row.get(key) or {}
+            reset = cc_avail._ts(window.get("resets_at") or "")
+            if quota_alerts.valid_pct(window.get("pct")) and (reset is None or now <= reset + 120):
+                known_row[key] = window
+
     weekly_pause = bool(local.get("weekly_pause"))
-    week = "неделя" in held
-    if session >= threshold and week_pct < 100 and not weekly_pause:
-        week = False
-        _, until, _ = cc_avail.availability(row, threshold, 100, now)
-    hard = cc_avail.dead(row)
     overridden = bool(pause.get("override_prod" if engine == "prod" else "override"))
-    waiting = hard or (not overridden and (not week or weekly_pause))
+    warning_cap = cap if weekly_pause else 100
+    available, _, _ = cc_avail.availability(known_row, threshold, cap, now)
+    if available:
+        if not confirmed:
+            return {}
+        return {engine: dict(window="pause", pct=None, threshold=None, resume_at=state.get("resume_at") or 0,
+                             waiting=True, override=False, can_override=False, hard=False)}
+
+    hard = cc_avail.dead(known_row)
     windows = []
-    for key, label, limit, enabled in (("five_hour", "5h", threshold, True), ("seven_day", "week", cap, weekly_pause)):
-        window = row.get(key) or {}
+    for key, label, limit in (("five_hour", "5h", threshold), ("seven_day", "week", warning_cap)):
+        window = known_row.get(key, {})
         value = window.get("pct")
-        if value >= 100 or waiting and enabled and value >= limit:
+        if value is not None and value >= (100 if overridden else limit):
             windows.append(dict(window=label, resume_at=cc_avail._ts(window.get("resets_at") or "") or 0))
-    return {engine: dict(window="week" if week else "5h", pct=week_pct if week else session,
-                         threshold=cap if week else threshold, resume_at=until or 0,
-                         waiting=waiting, override=overridden, can_override=not hard, windows=windows)}
+    waiting = bool(windows)
+    _, until, _ = cc_avail.availability(known_row, 100 if overridden else threshold,
+                                        100 if overridden else warning_cap, now)
+    if not waiting:
+        _, until, _ = cc_avail.availability(known_row, threshold, warning_cap, now)
+    week = (known_row.get("seven_day") or {}).get("pct")
+    week_holds = week is not None and week >= (100 if overridden and hard else warning_cap)
+    if not waiting and week is not None and week >= cap:
+        week_holds = True
+    return {engine: dict(window="week" if week_holds else "5h",
+                         pct=week if week_holds else (known_row.get("five_hour") or {}).get("pct"),
+                         threshold=cap if week_holds else threshold, resume_at=until or 0,
+                         waiting=waiting, override=overridden, can_override=not hard, hard=hard, windows=windows)}
 
 
 def policy(ns, row, enabled):

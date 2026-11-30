@@ -2429,7 +2429,7 @@ def fmt_reset(iso):
 
 
 def pause_state():
-    """Состояние «упёрлись в лимиты / стоим на паузе» для баннера панели.
+    """Состояние квоты Claude для панели и верхнего индикатора.
 
     Логику НЕ дублируем: считает её pause_ctl.level_state() — тот же модуль, что
     управляет паузой и будильником, и тот же порог, что у limits_gate.py. Иначе
@@ -3233,7 +3233,7 @@ html:root:root .iconbtn.ctab[data-s].on{background:rgb(var(--tc));border-color:r
 html:root:root #splitBtn[hidden]{display:none!important}  /* у кнопок блока масштаба display задаётся классом и перебивает hidden */
 .termwrap.tsplit .fleet-console-viewport{position:relative;display:flex!important;flex-direction:row;min-width:0;background:var(--fleet-terminal,#0b0d10)}
 /* общее окно ввода со строкой статуса выше окон частей на 39px: добавляем их к экрану, чтобы консоль и активные аккаунты занимали столько же места, как при одной консоли */
-html:not(.conly) .termwrap.tsplit .fleet-console-viewport{height:calc(clamp(408px,calc(41dvh + 48px),558px) + 39px)}
+html:not(.conly) .termwrap.tsplit .fleet-console-viewport{height:calc(clamp(440px,calc(41dvh + 80px),590px) + 39px)}
 @media(min-width:1100px) and (min-height:700px){html:not(.conly) .termwrap.tsplit .fleet-console-viewport{height:calc(clamp(388px,calc(100dvh - 382px),688px) + 39px)}html:not(.conly) body.fleet-mirror .termwrap.tsplit .fleet-console-viewport{height:calc(clamp(368px,calc(100dvh - 422px),658px) + 39px)}}
 html.conly .termwrap.tsplit .fleet-console-viewport{flex:1 1 0;min-height:0}
 html:root:root .termwrap.tsplit .fleet-console-viewport>.tpextra{border-left:1px solid #263140}
@@ -3281,7 +3281,7 @@ body.tpdraging .tpadd.tpdrop{background:rgba(25,80,66,.9)}
 /* --- у каждой части разделённой консоли своё окно ввода (форма — как общее окно, отправка — его же код) --- */
 .tpcomps{display:none}
 .termwrap.tsplit.tpcomps-on>.tpcomps{display:flex;flex:none;min-width:0}
-.termwrap.tsplit.tpcomps-on>#fleetConsoleForm,.termwrap.tsplit.tpcomps-on>.fleet-input-status{display:none!important}
+.termwrap.tsplit.tpcomps-on>#fleetConsoleForm{display:none!important}
 .tpcw{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
 .tpcw+.tpcw{border-left:1px solid #263140}
 .tpcomp{display:flex;align-items:center;gap:8px;margin:0;padding:8px 10px;border-top:1px solid #263140;background:#101620;color:#dbe3ed}
@@ -3342,6 +3342,11 @@ body.tpdraging .tpadd.tpdrop{background:rgba(25,80,66,.9)}
 @media (max-width:640px){.ccli-pvbox{display:none}}
 .ccps-box{position:absolute;left:0;top:0;width:0;height:0;z-index:4;pointer-events:none}
 .ccps{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;color:rgba(185,194,212,.82);text-shadow:0 2px 16px #080b10;pointer-events:none;container-type:size}
+.ccps-clocks{display:flex;flex-direction:column;align-items:center;gap:16px;max-width:100%}
+.ccps-state{font:600 12px/1.25 Inter,system-ui,sans-serif;color:#c8cfdd}
+.ccps-action{position:absolute;bottom:12px;right:12px;pointer-events:auto;margin:0}
+.ccps-state[hidden],.ccps-action[hidden],.termbox.quota-held .termidle{display:none!important}
+.fleet-console-toolbar .ctab.quota-held::before,.tphd.quota-held .tpdot{width:7px!important;height:8px!important;border:0!important;border-radius:1px!important;box-shadow:none!important;animation:none!important;background:linear-gradient(90deg,currentColor 0 2.4px,transparent 2.4px 4.6px,currentColor 4.6px 7px)!important}
 .ccps-clock{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%;text-align:center}
 .ccps-caption{font-size:clamp(16px,min(calc(130cqw / var(--ccps-caption-chars)),calc(12cqh / var(--ccps-count))),160px);line-height:1.2;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .ccps-value{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(22px,min(calc(152cqw / var(--ccps-chars)),calc(65cqh / var(--ccps-count))),400px);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.04em;line-height:1.02;white-space:nowrap}
@@ -3870,10 +3875,6 @@ html:root:root .hdrgear.cxmodbtn svg{display:block}
 </style></head><body>
 <div class="hdr"><div class="hdrl"><h1 id="h1">⚡ Claude — лимиты аккаунтов</h1><span class="termdot" id="termDot"></span><button type="button" class="ccli-badge" id="ccliBadge" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg><b>0</b></button><div class="ccli-pop" id="ccliPop" role="dialog" hidden></div><div class="hdrbtns" style="display:flex;align-items:center;gap:10px"><button id="rfBtn" class="hdrgear" title="Обновить сейчас" aria-label="Обновить сейчас"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button id="gear" class="hdrgear" title="Модели"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="addAcct" class="hdrgear" title="Добавить аккаунт" aria-label="Добавить аккаунт" onclick="acctAdd()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div><div class="hdrctl" style="display:flex;align-items:center;gap:10px"><button id="cxInst" class="hdrgear cxinst" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M7 9.5l3 2.5-3 2.5"/><path d="M12.5 15h4.5"/></svg><span class="cxinstn" id="cxInstN">Codex</span><span class="cxinstp" aria-hidden="true">+</span></button><div class="cxgrp" id="cxGrp" hidden><button id="cxBtn" class="hdrgear cxbtn" type="button" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M7 9.5l3 2.5-3 2.5"/><path d="M12.5 15h4.5"/></svg><i class="cxdot" id="cxDot"></i><span class="cxbtnname" id="cxBtnName"></span><span class="cxlim" id="cxLim"></span><svg class="cxcar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button id="cxMod" class="hdrgear cxmodbtn" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="cxmodn" id="cxModN"></span><span class="cxmode" id="cxModE"></span></button><button id="cxGear" class="hdrgear cxgbtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
 <div class="ccpause" id="updBanner" hidden></div>
-<div class="ccpause" id="ccPause" hidden></div>
-<div class="ccpause" id="ccPauseDev" hidden></div>
-<div class="ccpause" id="ccPauseProd" hidden></div>
-<div class="ccpause lvl-pause" id="cxPause" hidden></div>
 <div class="termwrap">
  <div class="ctabs" id="cTabs" role="tablist" hidden><button type="button" class="iconbtn ctab on" id="ctClaude" role="tab" aria-selected="true" data-s="claude">Claude</button><button type="button" class="iconbtn ctab" id="ctProd" role="tab" aria-selected="false" data-s="prod" hidden>Claude</button><button type="button" class="iconbtn ctab" id="ctCodex" role="tab" aria-selected="false" data-s="codex">Codex</button><span class="ctacts"><button type="button" class="iconbtn ctstop" id="ctCompact" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4"/></svg></button><button type="button" class="iconbtn ctstop" id="ctNew" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7"/><path d="M3 16v-4h4"/></svg></button><button type="button" class="iconbtn ctstop" id="ctRedraw" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button></span></div>
  <div class="tzoom"><button type="button" class="iconbtn" id="tzMinus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><button type="button" class="tzval" id="tzVal">100%</button><button type="button" class="iconbtn" id="tzPlus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="iconbtn" id="splitBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button><button type="button" class="iconbtn" id="fsBtn"><svg class="fsi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fsx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
@@ -4154,6 +4155,7 @@ const I18N={
   ccpsTitle:'Claude на паузе по лимитам',ccpsTitleCx:'Codex на паузе по лимитам',ccpsUntil:(at,left)=>` до ${at} (осталось ${left})`,
   ccpsBody:'Новые действия ждут сброса. Сообщения в Telegram встают в очередь, беседа сохранена — после сброса работа продолжится сама.',
   ccpsBodyCx:'Переключаться некуда. Сообщения из Telegram ждут в очереди и уйдут сами после сброса.',
+  ccpsPaused:'Пауза по лимитам',ccpsUnavailable:'Консоль недоступна',
   ccpsReset5h:'5 часов · до сброса',ccpsResetWeek:'Неделя · до сброса',ccpsReset:'До сброса лимита',ccpsUnknown:'Время уточняется',ccpsDays:n=>`${n} д`,
   limxPause:at=>'пауза по лимитам'+(at?' до '+at:''),limxOutWeek:at=>'лимит недели исчерпан'+(at?' до '+at:''),limxOut5h:at=>'лимит 5 ч исчерпан'+(at?' до '+at:''),limxOut:at=>'лимит исчерпан'+(at?' до '+at:''),
   limxTipPause:'Новые действия ждут сброса, беседа сохранена.',limxTipOut:'Настоящий лимит исчерпан: новые запросы не пройдут до сброса, беседа сохранена.',
@@ -4666,6 +4668,7 @@ const I18N={
   ccpsTitle:'Claude paused on limits',ccpsTitleCx:'Codex paused on limits',ccpsUntil:(at,left)=>` until ${at} (${left} left)`,
   ccpsBody:'New actions wait for the reset. Telegram messages are queued, the conversation is kept — work resumes by itself after the reset.',
   ccpsBodyCx:'Nowhere to switch. Telegram messages wait in the queue and go out by themselves after the reset.',
+  ccpsPaused:'Paused on limits',ccpsUnavailable:'Console unavailable',
   ccpsReset5h:'5 hours · until reset',ccpsResetWeek:'Week · until reset',ccpsReset:'Until limit reset',ccpsUnknown:'Reset time unavailable',ccpsDays:n=>`${n} d`,
   limxPause:at=>'paused on limits'+(at?' until '+at:''),limxOutWeek:at=>'weekly limit used up'+(at?' until '+at:''),limxOut5h:at=>'5 h limit used up'+(at?' until '+at:''),limxOut:at=>'limit used up'+(at?' until '+at:''),
   limxTipPause:'New actions wait for the reset; the conversation is kept.',limxTipOut:'The real limit is used up: new requests fail until the reset; the conversation is kept.',
@@ -4969,8 +4972,7 @@ function applyI18n(){
  setConly(document.documentElement.classList.contains('conly'),false);
  if(typeof updRender==='function'){updRender();updSettingsRender();if(typeof bkRender==='function')bkRender();$('#ccliHdr').textContent=tr('ccliHdr');if(typeof ccliRender==='function'){ccliRender();ccliBadgeRender();}}  // смена языка перерисовывает баннер и блок настроек
  $('#modalSub').textContent=tr('modelsSub');$('#modalDone').textContent=tr('modelsDone');$('#checkNew').textContent=tr('checkNewModels');
- if(typeof ccpRender==='function')ccpRender();
- if(typeof cxlpRender==='function')cxlpRender();  // смена языка перерисовывает баннер без запроса
+ if(typeof ccpPartStrip==='function')ccpPartStrip();
  if(lastSnap){
   renderCards(lastSnap);
   setUpd(lastSnap.ts);
@@ -5023,9 +5025,13 @@ function idleUi(P,d,dot,txt,who,go){
  dot.className='termdot idle';
  let t=txt;
  if(d.stopped){const at=new Date(d.stopped*1000).toLocaleTimeString('ru-RU',{timeZone:window.FLEET_TZ,hour:'2-digit',minute:'2-digit'});t+=' '+tr('cxcShown',who,at);}
- P.idleTxt.textContent='⏸ '+t;
+ P.idleTxt.textContent=t;
  b.hidden=!go;
  if(go){b.textContent=go.label;b.disabled=!!go.disabled;b.dataset.go=go.id;}
+}
+function consoleUnavailable(P,dot,message){
+ dot.className='termdot err';
+ P.idleKey='unavailable';P.idleTxt.textContent=message||tr('ccpsUnavailable');P.idleGo.hidden=true;P.idle.hidden=false;
 }
 try{const _ct=localStorage.getItem('cc_contab');if(_ct==='codex'||_ct==='prod')CONS=_ct;}catch(e){}
 function prodAvail(){try{if(!lastSnap)return localStorage.getItem('cc_has_prod')==='1';return !!Object.keys(lastSnap.remote||{}).length&&(!Object.keys(lastSnap.accounts||{}).length||!!lastSnap.remote_mode?.active)}catch(e){return false}}  // снимка ещё нет (первые секунды после обновления страницы): по запомненному cc_has_prod, иначе вкладка PROD на миг откатывается на DEV
@@ -5088,8 +5094,7 @@ async function ccConsole(P){
   if(s==='prod'){  // Claude на сервере PROD: живой экран; остановлен — последний сохранённый экран и плашка
    P.applied=requestSeq;
    if(!d.ok){  // нет связи: экран не трогаем, плашка только объясняет
-    dot.className='termdot err';P.idleKey='x';
-    P.idleTxt.textContent='⏸ '+(d.message||d.error||'Нет связи с сервером PROD.');P.idleGo.hidden=true;P.idle.hidden=false;
+    consoleUnavailable(P,dot,d.message);
     return;
    }
    dot.className='termdot';
@@ -5097,7 +5102,7 @@ async function ccConsole(P){
    if(d.running){if(!P.prodRun){P.prodRun=true;ccConsoleHistory(P);}}else P.prodRun=false;
    idleUi(P,d,dot,go?'Запускаю Claude на PROD…':(d.idle||'Claude на PROD не запущен.')+' Запускается без Telegram. Когда работу передают на PROD, он запускается сам.','Claude на PROD',d.running?null:{id:'prod',label:'Запустить',disabled:!!go});
   }else{
-   if(s==='codex'&&(d.ok!==true||typeof d.running!=='boolean')){dot.className='termdot err';return;}
+   if(s==='codex'&&(d.ok!==true||typeof d.running!=='boolean')){P.applied=requestSeq;consoleUnavailable(P,dot,d.message);return;}
    P.applied=requestSeq;
    if(s==='codex'){
     cxConsUi(d);
@@ -5109,7 +5114,7 @@ async function ccConsole(P){
     else P.cxRun=null;
     idleUi(P,d,dot,d.running&&d.paused?tr('cxcPaused')+(d.frozen?' '+tr('cxcFrozen'):''):tr(cxStarting?'cxcStarting':'cxcOff')+'. '+tr('cxcSub',cxConsSb(d.plan_sandbox),d.plan_cwd||'')+(d.profile_paused&&!cxStarting?' '+tr('cxcPausedOff'):''),'Codex',d.running?null:{id:'codex',label:tr('cxcStart'),disabled:cxStarting});
    }else{
-    if(!d.ok||d.current==null){dot.className='termdot err';return;}
+    if(!d.ok||d.current==null){consoleUnavailable(P,dot,d.message);return;}
     dot.className='termdot';
     // сессии Claude нет (напр. работа на PROD): сервер отдаёт последний экран остановленной
     // сессии (не обновляется) — показываем его и плашку «почему»; при переходе туда/обратно подтягиваем прокрутку заново
@@ -5120,7 +5125,7 @@ async function ccConsole(P){
   P.cur.innerHTML=fitSep(d.current||'',box);fitPane(P);
   box.classList.toggle('termempty',!P.idle.hidden&&!P.cur.textContent.trim()&&!P.hist.textContent.trim());
   if(atBottom)box.scrollTop=box.scrollHeight;
- }catch(e){dot.className='termdot err';}
+ }catch(e){if(s===P.k&&requestSeq>=P.applied){P.applied=requestSeq;consoleUnavailable(P,dot);}}
 }
 // Скины убраны: панель всегда в классическом оформлении (без атрибута data-skin).
 // ---- масштаб шрифта консоли: процент от базового размера, запоминается в браузере ----
@@ -5239,7 +5244,7 @@ $('#cTabs').addEventListener('click',e=>{const b=e.target.closest('.ctab');if(!b
 function tabKey(b){return b.dataset.s;}
 function tabName(k){const b=[...document.querySelectorAll('#cTabs .ctab')].find(x=>tabKey(x)===k);return b?b.textContent.trim():k;}
 function resetPane(P,k){
- P.k=k;P.cxRun=null;P.prodRun=false;P.idleKey='';P.stick=true;P.dotCls='';
+ P.k=k;P.box.classList.remove('quota-held');P.cxRun=null;P.prodRun=false;P.idleKey='';P.stick=true;P.dotCls='';
  P.hist.innerHTML='';P.cur.innerHTML='';P.idle.hidden=true;P.box.classList.remove('termempty');
  ccConsoleHistory(P);ccConsole(P);
 }
@@ -5363,7 +5368,7 @@ function renderHeads(ks){
  const act=splitActIdx(ks),sig=ks.join()+'|'+act+'|'+MAXED+'|'+LANG+'|'+ks.map(tabName).join();
  if(h.dataset.sig===sig)return;
  h.dataset.sig=sig;
- h.innerHTML=ks.map((k,i)=>'<div class="tphd'+(i===act?' on':'')+'" data-i="'+i+'" draggable="true" title="'+(LANG==='en'?'Drag onto another part to swap':'Перетащи на другую часть, чтобы поменять местами')+'"><span class="termdot tpdot" data-i="'+i+'"></span><b>'+tabName(k)+'</b><span class="tpcaret" aria-hidden="true">▾</span>'+partActs(k,i)+'<button type="button" class="tpfs'+(MAXED&&i===act?' on':'')+'" data-fs="'+i+'" title="'+fsTip(MAXED&&i===act)+'" aria-label="'+fsTip(MAXED&&i===act)+'"><svg class="tpfsi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="tpfsx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button type="button" class="tpx" data-x="'+i+'" title="'+(LANG==='en'?'Close this part':'Закрыть часть')+'" aria-label="'+(LANG==='en'?'Close this part':'Закрыть часть')+'">×</button></div>').join('');
+ h.innerHTML=ks.map((k,i)=>'<div class="tphd'+(i===act?' on':'')+'" data-i="'+i+'" data-k="'+k+'" draggable="true" title="'+(LANG==='en'?'Drag onto another part to swap':'Перетащи на другую часть, чтобы поменять местами')+'"><span class="termdot tpdot" data-i="'+i+'"></span><b>'+tabName(k)+'</b><span class="tpcaret" aria-hidden="true">▾</span>'+partActs(k,i)+'<button type="button" class="tpfs'+(MAXED&&i===act?' on':'')+'" data-fs="'+i+'" title="'+fsTip(MAXED&&i===act)+'" aria-label="'+fsTip(MAXED&&i===act)+'"><svg class="tpfsi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="tpfsx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button type="button" class="tpx" data-x="'+i+'" title="'+(LANG==='en'?'Close this part':'Закрыть часть')+'" aria-label="'+(LANG==='en'?'Close this part':'Закрыть часть')+'">×</button></div>').join('');
  PANES.forEach((P,i)=>{P.chipDot=h.querySelector('.tpdot[data-i="'+i+'"]');if(P.chipDot&&P.dotCls)P.chipDot.className=P.dotCls+' tpdot';});
 }
 // «на весь экран» у части: выбранная часть занимает всю консоль на месте, остальные спрятаны (не закрыты); выбор другой модели сверху/в меню ведёт развёрнутое окно за выбранной частью
@@ -6843,176 +6848,27 @@ function cxDel(slot){
  setTimeout(()=>inp.focus(),30);
 }
 
-// ---- баннер лимитов/паузы ----
-// Данные тянем раз в 20 с, а обратный отсчёт тикает локально каждую секунду —
-// чтобы цифра жила, но сервер не дёргался лишний раз.
-let ccpData=null;
+// Тот же статус квоты управляет таймером, индикаторами и кнопкой паузы.
+let ccpData=null,cxlpData=null,agyQuotaData=null;
 const ccpEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function ccpLeft(untilMs){
- const s=Math.max(0,Math.round((untilMs-Date.now())/1000));
- const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
- if(h>=48)return tr('ccpLeftD',Math.floor(h/24),String(h%24).padStart(2,'0'));  // пауза до сброса недели
- return tr('ccpLeft',h,h?String(m).padStart(2,'0'):m,String(s%60).padStart(2,'0'));
-}
-// дальше суток (пауза на неделе) — с днём недели, иначе «14:00» читается как сегодня
-function ccpAt(ms){return new Date(ms).toLocaleString(LANG==='en'?'en-GB':'ru',ms-Date.now()>20*3600e3?{weekday:'short',hour:'2-digit',minute:'2-digit'}:{hour:'2-digit',minute:'2-digit'});}
-// что держит аккаунт, подробно (для активного): «сессия 93% (порог 90%), неделя 60%»,
-// «неделя 99% — на потолке 99%»; held — из cc_avail: «сессия», «неделя», «сессия+неделя», «free»
-function ccpWhy(a,thr,wcap){
- const h=a.held||'',p=a.pct==null?'?':Math.round(a.pct)+'%',w=a.wpct==null?'?':Math.round(a.wpct)+'%',out=[];
- if(h==='free')return 'Free';
- if(h.includes('сессия'))out.push(tr('ccpWhySes',p,thr));
- if(h.includes('неделя'))out.push(tr('ccpWhyWeek',w,wcap));else out.push(tr('ccpWhyWeekOk',w));
- return out.join(', ');
-}
-function ccpAgents(d){
- const states=(d&&d.claude_limits)||{};let count=0;
- for(const [key,id,name] of [['claude','ccPauseDev','Claude DEV'],['prod','ccPauseProd','Claude PROD']]){
-  const el=document.getElementById(id);if(!el)continue;
-  const s=states[key];if(!s){el.hidden=true;el.innerHTML='';continue;}
-  const until=(s.resume_at||0)*1000;
-  const at=until?new Date(until).toLocaleString(LANG==='en'?'en-GB':'ru',{timeZone:window.FLEET_TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-  const title=tr(s.window==='pause'?'ccpaPause':s.window==='week'?'ccpaWeek':'ccpaSession',name,s.pct==null?'?':Math.round(s.pct),at);
-  const sub=s.override?tr('ccpaOverride'):s.window==='pause'?tr('ccpaKnownPause'):tr(s.waiting?'ccpaWait':'ccpaWarn',s.threshold);
-  const toggle=s.override?'on':!s.manual&&s.waiting&&s.can_override?'off':'';
-  const action=toggle?'<div class="ccp-actions"><button type="button" class="ccp-btn" onclick="ccpToggle(\''+toggle+'\',this,\''+key+'\')">'+tr(toggle==='on'?'ccpBtnOn':'ccpBtnOff')+'</button></div>':'';
-  el.className='ccpause lvl-'+(s.waiting?'pause':'hard');el.hidden=false;
-  el.innerHTML='<span class="ccp-dot"></span><div class="ccp-body"><div class="ccp-title">'+ccpEsc(title)+'</div><div class="ccp-sub">'+ccpEsc(sub)+'</div>'+action+'</div>'
-   +(until?'<div class="ccp-timer" data-until="'+until+'"><div class="t">'+ccpLeft(until)+'</div><div class="l">'+tr('ccpTillReset')+'</div></div>':'');
-  count++;
- }
- return count;
-}
-function ccpRender(){
- const el=$('#ccPause'),d=ccpData;if(!el)return;
- const pause=(d&&d.pause)||{},lvl=(d&&d.level)||'none';
- // Два Claude показываются независимо: работа на PROD/Codex не скрывает лимиты DEV.
- const agentCount=ccpAgents(d);
- if(agentCount){el.hidden=true;el.innerHTML='';return;}
- // Локальная пауза и активный PROD не скрывают исчерпание всей пары.
- const rp=d&&d.remote_pause;
- if(rp&&rp.enabled&&rp.applied&&rp.blocked){
-  const until=(rp.resume_at||0)*1000;
-  el.className='ccpause lvl-pause';el.hidden=false;
-  // (63532) один текст паузы: подробный, что раньше был полосой в консоли, теперь здесь; в консоли осталась большая иконка паузы
-  const title='\u23f8 '+tr('ccpsTitle')+(until?tr('ccpsUntil',ccpAt(until),'<span class="ccp-left" data-until="'+until+'">'+ccpLeft(until)+'</span>'):'');
-  const sub=tr('ccpsBody');
-  el.innerHTML='<span class="ccp-dot"></span><div class="ccp-body"><div class="ccp-title">'+title
-   +'</div><div class="ccp-sub">'+sub+'</div><div class="ccp-meta">'+ccpEsc((rp.reasons||[]).join('; '))+'</div></div>'
-   +(until?'<div class="ccp-timer" data-until="'+until+'"><div class="t">'+ccpLeft(until)+'</div><div class="l">'+tr('ccpTillWake')+'</div></div>':'');
-  return;
- }
- if(!d||d.stale||(lvl==='none'&&!pause.active&&!pause.override)){el.hidden=true;return;}
- // приоритет: пауза отключена кнопкой > пауза (в ней уже есть будильник) >
- // переключаться некуда > активный забит
- const mode=pause.override?'off':pause.active?'pause':lvl;
- // [remote] работа на Claude PROD: лимиты DEV не значат «переключаться некуда» — переключились туда
- // пауза по лимитам, «пауза отключена» и ручной выбор тоже относятся к этому серверу: работа идёт на PROD, на плитке аккаунта они видны
- if(d.remote&&['hard','week','weekrisk','gate','pause','off','manual'].includes(mode)){el.hidden=true;return;}
- const near=(d.nearest&&d.nearest.resets_at)?new Date(d.nearest.resets_at).getTime():0;
- const thr=Math.round(d.threshold||90),wcap=Math.round(d.weekly_cap||99);
- let title,sub,timer=null,tlabel='',action=null;
- if(mode==='off'){
-  const na=d.nearest&&d.nearest.acc;
-  const full=lvl==='hard'||lvl==='week';
-  title=tr('ccpOffTitle');sub=tr('ccpOffSub',full&&na?ccpEsc(na):'',full&&near?ccpAt(near):'');
-  action={act:'on',label:tr('ccpBtnOn'),hint:tr(full?'ccpHintOnHard':'ccpHintOnFree')};
- }else if(mode==='pause'){
-  const upMs=(pause.resume_at||0)*1000;
-  title=tr('ccpPauseTitle');
-  const wk=pause.kind==='week',wa=(d.accounts||{})[d.active]||{};
-  const reason=wk?tr('ccpWeekReason',ccpEsc(d.active||'?'),wa.wpct==null?'?':Math.round(wa.wpct),wcap):(pause.reason||tr('ccpDefReason'));
-  sub=tr('ccpPauseSub',wk?reason:ccpEsc(reason),upMs?ccpAt(upMs):'')
-    +(pause.note?'<br>'+ccpEsc(pause.note):'');
-  if(upMs){timer=upMs;tlabel=tr('ccpTillWake');}
-  action={act:'off',label:tr('ccpBtnOff'),hint:wk?tr('ccpHintWeekOff'):tr('ccpHintOff',thr)};
- }else if(mode==='week'||mode==='weekrisk'){
-  const na=d.nearest&&d.nearest.acc,a=(d.accounts||{})[d.active]||{};
-  const n=ccpEsc(d.active||'?'),w=a.wpct==null?'?':Math.round(a.wpct)+'%';
-  if(mode==='week'){
-   title=tr('ccpWeekTitle');sub=tr('ccpWeekReason',n,w,wcap);
-   action={act:'off',label:tr('ccpBtnOff'),hint:tr('ccpHintWeekOff')};
-  }else{
-   title=tr('ccpRiskTitle');sub=tr('ccpRiskSub',n,w,wcap);
-   action={act:'settings',label:tr('ccpBtnSettings'),hint:tr('ccpHintSettings')};
-  }
-  if(near){timer=near;tlabel=na?tr('ccpTillFree',ccpEsc(na)):tr('ccpTillNearest');}
- }else if(mode==='hard'){
-  const na=d.nearest&&d.nearest.acc,accs=d.accounts||{},a=accs[d.active]||{};
-  title=tr('ccpHardTitle');
-  sub=ccpEsc(ccpWhy(a,thr,wcap));
-  if(near){timer=near;tlabel=na?tr('ccpTillFree',ccpEsc(na)):tr('ccpTillNearest');}
-  action={act:'off',label:tr('ccpBtnOff'),hint:tr('ccpHintHardOff')};
- }else{el.hidden=true;return;}
- // у активного исчерпан настоящий лимит (сессия или неделя 100%) — «Отключить паузу» ничего не даст: кнопку прячем
- const aa=(d.accounts||{})[d.active]||{};
- if(action&&action.act==='off'&&(aa.pct>=100||aa.wpct>=100))action={act:'',label:'',hint:tr('ccpHintLimitOut')};
- const chips=Object.entries(d.accounts||{}).map(([n,a])=>
-  '<span class="ccp-chip'+(a.usable===false?' hot':'')+'">'+ccpEsc(n)
-  +(a.active?tr('ccpActive'):'')+' <b>'+(a.pct==null?'?':a.pct+'%')+'</b>'
-  +(a.wpct!=null&&a.wpct>=90?tr('ccpWeek',Math.round(a.wpct)):'')+'</span>').join('');
- el.className='ccpause lvl-'+({week:'pause',weekrisk:'hard'}[mode]||mode);el.hidden=false;
- el.innerHTML='<span class="ccp-dot"></span><div class="ccp-body"><div class="ccp-title">'+title+'</div>'
-  +'<div class="ccp-sub">'+sub+'</div><div class="ccp-meta">'+chips
-  +(pause.active&&pause.checks?'<span class="ccp-chip">'+tr('ccpChecks',pause.checks)+'</span>':'')
-  +'</div>'
-  +(action?'<div class="ccp-actions">'+(action.act?'<button type="button" class="ccp-btn" onclick="ccpToggle(\''+action.act+'\',this)">'
-    +action.label+'</button>':'')+'<span class="ccp-hint">'+ccpEsc(action.hint)+'</span></div>':'')
-  +'</div>'
-  +(timer?'<div class="ccp-timer" data-until="'+timer+'"><div class="t">'+ccpLeft(timer)+'</div>'
-    +'<div class="l">'+tlabel+'</div></div>':'');
-}
-function ccpTick(){
- document.querySelectorAll('#ccPause .ccp-left,#ccPauseDev .ccp-left,#ccPauseProd .ccp-left').forEach(e=>{e.textContent=ccpLeft(+e.dataset.until)});
- let expired=false;
- document.querySelectorAll('#ccPause .ccp-timer,#ccPauseDev .ccp-timer,#ccPauseProd .ccp-timer').forEach(t=>{
-  const until=+t.dataset.until;t.querySelector('.t').textContent=ccpLeft(until);
-  if(Date.now()>until+60000)expired=true;
- });
- if(expired)ccpLoad();  // один запрос на все истёкшие окна
-}
 async function ccpToggle(act,btn,engine){
- if(act==='settings'){$('#gear').click();return;}
  if(btn)btn.disabled=true;
  try{
-  const r=await fetch(API+'pause?token='+TOKEN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:act,engine:engine||'claude'})});
+  const r=await fetch(API+'pause?token='+TOKEN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:act,engine})});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.out||d.error||('HTTP '+r.status));
-  ccpData=d;ccpRender();
- }catch(e){
-  if(btn){btn.disabled=false;const h=btn.parentNode.querySelector('.ccp-hint');if(h){h.className='ccp-err';h.textContent=tr('ccpErr',e.message);}}
- }
+  ccpData=d;ccpPartStrip();
+ }catch(e){toast(tr('ccpErr',e.message));}
+ finally{if(btn)btn.disabled=false;}
 }
 async function ccpLoad(){
- try{const r=await fetch(API+'pause?token='+TOKEN);ccpData=await r.json();}catch(e){ccpData=null;}
- ccpRender();
-}
-
-// ---- Codex: предупреждение о лимитах отдельно от паузы очереди (/api/chatgpt/limits → limit_notice) ----
-let cxlpData=null,cxlpOpen=false,cxlpLoadedAt=0;
-function cxlpRender(){
- const el=$('#cxPause');if(!el)return;
- const p=cxlpData;
- if(!p||!p.active){el.hidden=true;el.innerHTML='';return;}
- const paused=p.hard?false:p.paused===undefined?true:!!p.paused;
- const policy=!!p.policy,override=!!p.override;
- const prev=el.querySelector(':scope > details');if(prev)cxlpOpen=prev.open;
- const upMs=(p.resume_at||0)*1000;
- const sessionOnly=(p.windows||[]).length===1&&p.windows[0]===300;
- const at=upMs?(paused?ccpAt(upMs):sessionOnly?'':new Date(upMs).toLocaleString(LANG==='en'?'en-GB':'ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'';
- const why=(p.windows||[]).map(m=>tr('cxlpWin',m)).join(', ')||tr('cxlpWinAny');
- const chips=(p.accounts||[]).map(a=>'<span class="ccp-chip hot">'+ccpEsc(a.label)+(a.active?tr('ccpActive'):'')
-  +' <b>'+(a.ses==null?'?':Math.round(a.ses)+'%')+'</b>'+(a.week!=null?tr('ccpWeek',Math.round(a.week)):'')+'</span>').join('');
- const timer=upMs?'<div class="ccp-timer" data-until="'+upMs+'"><div class="t">'+ccpLeft(upMs)+'</div><div class="l">'+tr('cxlpTill')+'</div></div>':'';
- el.className='ccpause '+(paused?'lvl-pause':'lvl-hard');el.hidden=false;
- el.innerHTML='<details class="fleet-pause-fold"'+(cxlpOpen?' open':'')+'><summary class="fleet-pause-summary"><span class="ccp-dot"></span>'
-  +'<span class="ccp-title">'+(policy?ccpEsc(tr('cxqpBrief',why,override)):p.hard&&(p.windows||[]).length?ccpEsc(tr('cxqpLimitBrief',why)):paused?(at?tr('cxlpBrief',at):tr('cxlpBriefNoAt')):ccpEsc(tr('cxlnBrief',why,at)))+'</span>'+timer
-  +'<svg viewBox="0 0 24 24" class="fleet-pause-chevron" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>'
-  +'<div class="fleet-pause-content"><div class="ccp-body"><div class="ccp-title">'+tr(policy?'cxqpTitle':paused?'cxlpTitle':'cxlnTitle')+'</div>'
-  +'<div class="ccp-sub">'+(policy?ccpEsc(tr(override?'cxqpOff':'cxqpSub',p.threshold,p.weekly_cap)):paused?tr('cxlpSub','',why,at,''):tr('cxlnSub',p.multi?ccpEsc(p.label):'',why,at,upMs?ccpLeft(upMs):''))+'</div>'
-  +'<div class="ccp-meta">'+chips+'</div>'
-  +'<div class="ccp-actions">'+(override||p.can_override?'<button type="button" class="ccp-btn" onclick="cxlpToggle('+(!override)+',this)">'+tr(override?'ccpBtnOn':'ccpBtnOff')+'</button>':'')+'<span class="ccp-hint">'+ccpEsc(tr(policy?'cxqpHint':p.hard?'cxqpHardHint':paused?'cxlpHint':'cxlnHint',p.queued||0))+'</span></div></div></div></details>';
- el.querySelector('details').addEventListener('toggle',e=>{cxlpOpen=e.target.open});
+ try{
+  const r=await fetch(API+'pause?token='+TOKEN);
+  if(!r.ok)return;
+  const d=await r.json();
+  if(d.ok===false)return;
+  ccpData=d;ccpPartStrip();
+ }catch(e){}
 }
 async function cxlpToggle(off,btn){
  if(btn)btn.disabled=true;
@@ -7020,18 +6876,18 @@ async function cxlpToggle(off,btn){
   const r=await fetch(API+'chatgpt/limits/config',{method:'POST',headers:{'X-CC-Token':TOKEN,'Content-Type':'application/json'},body:JSON.stringify({pause_override:off})}),d=await r.json();
   if(!r.ok||d.ok===false)throw new Error(d.message||'HTTP '+r.status);
   await cxlpLoad();
- }catch(e){if(btn)btn.disabled=false;toast(tr('ccpErr',e.message));}
-}
-function cxlpTick(){
- const t=$('#cxPause .ccp-timer');if(!t)return;
- const until=+t.dataset.until;t.querySelector('.t').textContent=ccpLeft(until);
- if(Date.now()>until+60000&&Date.now()-cxlpLoadedAt>30000)cxlpLoad();  // окно должно было отпустить — перечитаем
+ }catch(e){toast(tr('ccpErr',e.message));}
+ finally{if(btn)btn.disabled=false;}
 }
 async function cxlpLoad(){
  if(document.hidden&&cxlpData!==null)return;
- cxlpLoadedAt=Date.now();
- try{const r=await fetch(API+'chatgpt/limits',{headers:{'X-CC-Token':TOKEN}});if(!r.ok)return;const d=await r.json();cxlpData=d.limit_notice||d.limit_pause||{active:false};cxlpData.queued=(d.quota||{}).queued||0;}catch(e){return;}
- cxlpRender();
+ try{
+  const r=await fetch(API+'chatgpt/limits',{headers:{'X-CC-Token':TOKEN}});
+  if(!r.ok)return;
+  const d=await r.json();
+  cxlpData=mergeQuotaState(d.limit_pause,d.limit_notice);
+  ccpPartStrip();
+ }catch(e){}
 }
 
 // ---- автообновление: баннер «вышла версия», блок в настройках, ручной/авто режим ----
@@ -7435,60 +7291,39 @@ function ccliPartVers(){
  });
 }
 setInterval(ccliPartVers,2000);addEventListener('resize',ccliPartVers);setTimeout(()=>{ccliLoad(false);},1500);
-// Пауза по лимитам в окне консоли Claude DEV, Claude PROD и Codex: пока работа стоит на лимитах, видно, что это пауза, до какого часа и что сообщения встают в очередь
-function ccpsHtml(k){
- const at=(ms,r,lead)=>'<b>⏸ '+tr(lead)+'</b>'+(ms?tr('ccpsUntil',ccpAt(ms),ccpLeft(ms)):'')+(r?' · '+ccpEsc(r):'');
- // Claude: тот же нормализованный бюджет, что в отдельных верхних плашках.
- // Исчерпанные 100% обозначает крестик; ожидание настроенного порога — пауза.
- if((k==='claude'||k==='prod')&&ccpData&&ccpData.claude_limits){
-  const s=ccpData.claude_limits[k];if(!s||!s.waiting||typeof s.pct==='number'&&s.pct>=100)return '';
-  const until=(+s.resume_at||0)*1000,name=k==='prod'?'Claude PROD':'Claude DEV';
-  const title=tr(s.window==='pause'?'ccpaPause':s.window==='week'?'ccpaWeek':'ccpaSession',name,s.pct==null?'?':Math.round(s.pct),until?ccpAt(until):'');
-  return '<b>⏸ '+ccpEsc(title)+'</b>. '+ccpEsc(tr(s.window==='pause'?'ccpaKnownPause':'ccpaWait',s.threshold));
+function mergeQuotaState(pause,notice){
+ if(!pause?.active)return notice?.active?notice:null;
+ if(!notice?.active)return pause;
+ const windows=[...new Set([...(pause.windows||[]),...(notice.windows||[])])];
+ const resets={...notice.resets,...pause.resets};
+ for(const state of [pause,notice]){
+  if(state.windows?.length===1&&state.resume_at)resets[state.windows[0]]??=state.resume_at;
  }
- if(k==='prod'){const rp=ccpData&&ccpData.remote_pause;if(!(rp&&rp.enabled&&rp.applied&&rp.blocked))return '';
-  return at((rp.resume_at||0)*1000,(rp.reasons||[]).join('; '),'ccpsTitle')+'. '+tr('ccpsBody');}
- if(k==='codex'){const p=typeof cxlpData!=='undefined'?cxlpData:null;if(!(p&&p.active&&p.paused)||p.hard)return '';
-  return at((p.resume_at||0)*1000,(p.windows||[]).map(m=>tr('cxlpWin',m)).join(', '),'ccpsTitleCx')+'. '+tr('ccpsBodyCx');}
- // Claude DEV: пауза балансера этого сервера (та же, что в верхнем баннере); отключена вручную или снимок устарел — паузы нет
- if(k==='claude'){const p=ccpData&&!ccpData.stale&&ccpData.pause;if(!(p&&p.active&&!p.override))return '';
-  return at((p.resume_at||0)*1000,p.reason||'','ccpsTitle')+'. '+tr('ccpsBody');}
- return '';
+ return {...notice,...pause,windows,resets,hard:!!(pause.hard||notice.hard),paused:true};
 }
-// ---- Лимит агента: бейдж на верхней рамке строки «Активных аккаунтов» и большая иконка в окне консоли — ОДНО правило на оба места.
-// Пауза по лимитам (та же, что у ccpsHtml) важнее исчерпания. Исчерпан — настоящий лимит: окно 5 ч или недели на 100 % и его сброс ещё не прошёл
-// (Claude DEV и PROD — по снимку лимитов; Codex — limit_notice сервера, там же «сервис сказал: лимит», в том числе при единственном аккаунте, когда паузы нет).
-/*LIMX-PURE-START*/
-// pause: null | {until: мс}; wins: [{win:'5h'|'week'|'', pct, until: мс | 0}]; reported — лимит назван сервисом без окна
-// → null | {kind:'pause'|'out', win, until}
-function limxPick(pause,wins,reported,now){
- if(pause)return {kind:'pause',win:'',until:pause.until||0};
- const full=(wins||[]).filter(w=>w&&typeof w.pct==='number'&&w.pct>=100&&!(w.until&&now>w.until+120000));  // сброс прошёл (2 мин запаса) — окно уже свободно, цифры просто старые
- if(!full.length)return reported?{kind:'out',win:'',until:0}:null;
- // исчерпаны оба окна — показываем то, что кончается позже: реально ждать до него; одинаково — неделю
- const w=full.reduce((a,b)=>(b.until||0)>(a.until||0)||((b.until||0)===(a.until||0)&&b.win==='week')?b:a);
- return {kind:'out',win:w.win||'',until:w.until||0};
+function limxQuota(k){
+ if(k==='codex')return cxlpData;
+ if(k==='agy')return agyQuotaData;
+ return ccpData?.claude_limits?.[k];
 }
-/*LIMX-PURE-END*/
-function limxWinOf(w,name){const t=w&&w.resets_at?Date.parse(w.resets_at):NaN;return {win:name,pct:w&&typeof w.pct==='number'?w.pct:null,until:isNaN(t)?0:t};}
 function limxState(k){
- let pause=null,wins=[],reported=false;
- try{
-  if((k==='claude'||k==='prod')&&ccpData&&ccpData.claude_limits){
-   const s=ccpData.claude_limits[k];if(!s)return null;
-   const until=(+s.resume_at||0)*1000,full=typeof s.pct==='number'&&s.pct>=100;
-   if(s.waiting&&!full)pause={until};
-   if(s.window==='week'||s.window==='5h')wins=[{win:s.window,pct:s.pct,until}];
-   return limxPick(pause,wins,false,Date.now());
-  }
-  if(ccpsHtml(k)){const d=ccpData||{},u=k==='prod'?(d.remote_pause||{}).resume_at:k==='codex'?(cxlpData||{}).resume_at:(d.pause||{}).resume_at;pause={until:(+u||0)*1000};}
-  const snap=typeof lastSnap!=='undefined'?lastSnap:null;
-  if(k==='claude'){const a=snap&&snap.accounts&&snap.accounts[snap.active];if(a)wins=[limxWinOf(a.five_hour,'5h'),limxWinOf(a.seven_day,'week')];}
-  else if(k==='prod'){const r=snap&&snap.remote,m=r&&r[Object.keys(r)[0]];if(m)wins=[limxWinOf(m.five_hour,'5h'),limxWinOf(m.seven_day,'week')];}
-  else if(k==='codex'){const p=typeof cxlpData!=='undefined'?cxlpData:null;
-   if(p&&p.active){wins=(p.windows||[]).map(m=>({win:m===300?'5h':m===10080?'week':'',pct:p.policy?+(p.percentages||{})[m]:100,until:(+((p.resets||{})[m]||p.resume_at)||0)*1000}));reported=!p.policy&&!wins.length;}}
- }catch(e){return null;}
- return limxPick(pause,wins,reported,Date.now());
+ const q=limxQuota(k);if(!q)return null;
+ const claude=k==='claude'||k==='prod';
+ const hard=!!q.hard||(claude&&q.pct>=100);
+ if(!(claude?q.waiting:q.active&&(q.paused||hard)))return null;
+ const windows=claude?(q.windows||[]):(q.windows||[]).map(m=>({
+  window:m===300?'5h':m===10080?'week':'',
+  resume_at:q.resets?.[m]||(q.windows.length===1?q.resume_at:0)||0,
+ }));
+ const last=windows.reduce((a,b)=>(b.resume_at||0)>=(a.resume_at||0)?b:a,{});
+ return {kind:hard?'out':'pause',win:last.window||(q.window==='pause'?'':q.window)||'',
+         until:(+q.resume_at||0)*1000,windows};
+}
+function limxPauseAction(k,s){
+ const q=limxQuota(k);
+ if(!q||s?.kind==='out'||q.hard)return '';
+ if(q.override)return 'on';
+ return s?.kind==='pause'&&q.can_override?'off':'';
 }
 // время в надписи (часовой пояс панели): у недели — с днём недели «Чт 12.11 17:59»; иначе как у «пауза по лимитам до»: сегодня — «02:29», другой день — «12.11 02:29»
 const LIMX_DF={};
@@ -7498,9 +7333,9 @@ function limxAt(ms,week){
  if(week){const wd=limxDf({weekday:'short'}).format(d).replace(/\.$/,'');return wd.charAt(0).toUpperCase()+wd.slice(1)+' '+dm(d)+' '+hm;}
  return dm(d)===dm(new Date())?hm:dm(d)+' '+hm;
 }
-const LIMX_NAMES={claude:'Claude DEV',prod:'Claude PROD',codex:'Codex'};
+const LIMX_NAMES={claude:'Claude',prod:'Claude',codex:'Codex',agy:'Antigravity'};
 // short — узкий экран (телефон): без дня недели, чтобы бейдж уместился справа от названия строки
-function limxText(s,short){return tr(s.kind==='pause'?'limxPause':s.win==='week'?'limxOutWeek':s.win==='5h'?'limxOut5h':'limxOut',s.until?limxAt(s.until,s.kind==='out'&&s.win==='week'&&!short):'');}
+function limxText(s,short){return tr(s.kind==='pause'?'limxPause':s.win==='week'?'limxOutWeek':s.win==='5h'?'limxOut5h':'limxOut',s.until?limxAt(s.until,s.win==='week'&&!short):'');}
 function limxTitle(k,s){return (LIMX_NAMES[k]||k)+': '+limxText(s)+'. '+tr(s.kind==='pause'?'limxTipPause':'limxTipOut');}
 // бейдж — «пилюля» на верхней рамке строки аккаунта (position:absolute в .fleet-acc): ничего не сдвигает и строки не занимает
 const LIMX_NARROW=matchMedia('(max-width:640px)');
@@ -7525,21 +7360,8 @@ function limxBadges(){
  });
 }
 setInterval(limxBadges,1000);
-function ccpsWindows(k,s){
- let windows=[];
- if(k==='codex'){
-  const p=typeof cxlpData!=='undefined'&&cxlpData||{},mins=p.windows||[];
-  windows=mins.map(m=>({window:m===300?'5h':m===10080?'week':'',resume_at:(p.resets||{})[m]||(mins.length===1?p.resume_at:0)||0}));
- }else if(ccpData&&ccpData.claude_limits){
-  const q=ccpData.claude_limits[k];if(q)windows=q.windows||[{window:q.window==='pause'?'':q.window,resume_at:q.resume_at||0}];
- }else{
-  const snap=typeof lastSnap!=='undefined'&&lastSnap||{},rows=snap.remote||{};
-  const a=k==='claude'?(snap.accounts||{})[snap.active]:rows[Object.keys(rows)[0]],d=ccpData||{};
-  for(const [key,window,threshold] of [['five_hour','5h',d.threshold||90],['seven_day','week',d.weekly_cap||99]]){
-   const w=a&&a[key];if(w&&typeof w.pct==='number'&&(w.pct>=100||s.kind==='pause'&&w.pct>=threshold))windows.push({window,resume_at:(limxWinOf(w,window).until||0)/1000});
-  }
- }
- if(!windows.length)windows=[{window:s.win||'',resume_at:(s.until||0)/1000}];
+function ccpsWindows(s){
+ const windows=s.windows.length?s.windows:[{window:s.win,resume_at:s.until/1000}];
  return [...new Map(windows.map(w=>[w.window,w])).values()].sort((a,b)=>['5h','week',''].indexOf(a.window)-['5h','week',''].indexOf(b.window));
 }
 function ccpsCountdown(until,now){
@@ -7548,29 +7370,61 @@ function ccpsCountdown(until,now){
  const pad=n=>String(n).padStart(2,'0');
  return (days?tr('ccpsDays',days)+' ':'')+pad(Math.floor(left/3600))+':'+pad(Math.floor(left%3600/60))+':'+pad(left%60);
 }
-function ccpsTimerHtml(k,s,now){
- const windows=ccpsWindows(k,s);
+function ccpsTimerHtml(s,now){
+ const windows=ccpsWindows(s);
  return windows.map(w=>{
   const caption=tr(w.window==='5h'?'ccpsReset5h':w.window==='week'?'ccpsResetWeek':'ccpsReset'),value=ccpsCountdown((+w.resume_at||0)*1000,now);
   return '<div class="ccps-clock" style="--ccps-count:'+windows.length+';--ccps-chars:'+value.length+';--ccps-caption-chars:'+caption.length+'"><div class="ccps-caption">'+ccpEsc(caption)+'</div><div class="ccps-value'+(!w.resume_at?' ccps-unknown':'')+'" role="timer" aria-live="off">'+ccpEsc(value)+'</div></div>';
  }).join('');
 }
-function ccpPlain(h){return String(h).replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');}
 function ccpPartStrip(){
- const wrap=document.querySelector('.termwrap');if(!wrap||typeof PANES==='undefined')return;
+ const wrap=document.querySelector('.termwrap');if(!wrap)return;
  let box=document.getElementById('ccps');
- const sts=PANES.map(P=>limxState(P.k));
- if(!box){if(!sts.some(Boolean))return;box=document.createElement('div');box.id='ccps';box.className='ccps-box';wrap.appendChild(box);}
+ const states=Object.fromEntries(Object.keys(LIMX_NAMES).map(k=>[k,limxState(k)]));
+ for(const tab of wrap.querySelectorAll('.ctab[data-s],.tphd[data-k]')){
+  const s=states[tab.dataset.s||tab.dataset.k];
+  tab.classList.toggle('quota-held',!!s);
+  const title=s?limxTitle(tab.dataset.s||tab.dataset.k,s):'';
+  if(title){
+   if(tab.title!==tab.dataset.quotaTitle)tab.dataset.baseTitle=tab.title;
+   tab.title=tab.dataset.quotaTitle=title;
+  }else if(tab.dataset.quotaTitle){
+   if(tab.title===tab.dataset.quotaTitle)tab.title=tab.dataset.baseTitle||'';
+   delete tab.dataset.quotaTitle;delete tab.dataset.baseTitle;
+  }
+ }
+ if(!box){box=document.createElement('div');box.id='ccps';box.className='ccps-box';wrap.appendChild(box);}
  const wr=wrap.getBoundingClientRect();
+ for(const el of box.children)if(+el.id.slice(4)>=PANES.length)el.hidden=true;
  PANES.forEach((P,i)=>{
-  const id='ccps'+i;let el=document.getElementById(id);
-  const s=sts[i],b=P.box,r=b&&b.getBoundingClientRect();
-  if(!s||P.hid||!r||r.width<200||b.offsetParent===null){if(el)el.hidden=true;return;}
-  if(!el){el=document.createElement('div');el.id=id;el.className='ccps';box.appendChild(el);}
-  // Полупрозрачный обратный отсчёт по центру своей части, обновляется каждую секунду.
-  const html=ccpsTimerHtml(P.k,s,Date.now());if(el.innerHTML!==html)el.innerHTML=html;el.dataset.kind=s.kind;
-  el.title=s.kind==='pause'?ccpPlain(ccpsHtml(P.k)):limxTitle(P.k,s);el.hidden=false;
-  el.style.top=Math.round(r.top-wr.top)+'px';el.style.left=Math.round(r.left-wr.left)+'px';el.style.width=Math.round(r.width)+'px';el.style.height=Math.round(r.height)+'px';
+  const s=states[P.k],act=limxPauseAction(P.k,s),b=P.box,r=b.getBoundingClientRect();
+  b.classList.toggle('quota-held',!!s);
+  let el=document.getElementById('ccps'+i);
+  if((!s&&!act)||P.hid||r.width<120||b.offsetParent===null){if(el)el.hidden=true;return;}
+  if(!el){
+   el=document.createElement('div');el.id='ccps'+i;el.className='ccps';
+   el.innerHTML='<div class="ccps-state"></div><div class="ccps-clocks"></div><button type="button" class="ccp-btn ccps-action" hidden></button>';
+   box.appendChild(el);
+  }
+  const state=el.children[0],clocks=el.children[1],btn=el.children[2];
+  el.dataset.kind=s?.kind||'';
+  state.textContent=s?tr('ccpsPaused'):'';
+  state.hidden=!s;
+  const html=s?ccpsTimerHtml(s,Date.now()):'';
+  if(clocks.innerHTML!==html)clocks.innerHTML=html;
+  const actionKey=P.k+':'+act;
+  if(btn.dataset.action!==actionKey){
+   btn.dataset.action=actionKey;
+   btn.disabled=false;
+   const engine=P.k;
+   btn.onclick=()=>engine==='codex'?cxlpToggle(act==='off',btn)
+    :engine==='agy'?window.agyQuotaToggle(act==='off',btn):ccpToggle(act,btn,engine);
+  }
+  if(act)btn.textContent=tr(act==='on'?'ccpBtnOn':'ccpBtnOff');
+  btn.hidden=!act;
+  el.title=s?limxTitle(P.k,s):'';el.hidden=false;
+  el.style.top=Math.round(r.top-wr.top-wrap.clientTop)+'px';el.style.left=Math.round(r.left-wr.left-wrap.clientLeft)+'px';
+  el.style.width=Math.round(r.width)+'px';el.style.height=Math.round(r.height)+'px';
  });
 }
 setInterval(ccpPartStrip,1000);addEventListener('resize',ccpPartStrip);
@@ -7579,8 +7433,8 @@ setInterval(()=>ccliLoad(true),1800000);   // и раз в полчаса
 $('#gear').addEventListener('click',()=>{bkMsg='';updSettingsRender();updLoad();bkLoad();ccliMsg='';ccliLoad(!ccliData||Date.now()/1000-((ccliData.local&&ccliData.local.checked)||0)>((ccliData.local&&ccliData.local.ttl)||1800));});
 applyI18n();load();setInterval(()=>load(),60000);cxLoad();setInterval(()=>cxLoad(),60000);cxbLoad(true);setInterval(()=>cxbLoad(),15000);
 updLoad();
-ccpLoad();setInterval(ccpLoad,20000);setInterval(ccpTick,1000);
-cxlpLoad();setInterval(cxlpLoad,30000);setInterval(cxlpTick,1000);
+ccpLoad();setInterval(ccpLoad,20000);
+cxlpLoad();setInterval(cxlpLoad,30000);
 try{if(sessionStorage.getItem('cc_upd_reopen')){sessionStorage.removeItem('cc_upd_reopen');$('#gear').click();}}catch(e){}
 </script></body></html>"""
 

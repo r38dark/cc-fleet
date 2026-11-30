@@ -151,7 +151,7 @@ class ConsoleInput:
         try:
             if session == 'codex':
                 rotation=self.ns.get('CODEX_LIMITS')
-                if rotation and rotation.limit_pause().get('active'):
+                if rotation and rotation.dispatch_pause().get('active'):
                     result=self.ns['cc_codex_bridge'].BRIDGE.enqueue_console(payload,request_id)
                 else:result = self.ns['cc_codex_console'].send_input(payload)
             else:
@@ -213,7 +213,7 @@ class ConsoleInput:
         if session == 'codex' and key == 'stop':
             return self.ns['cc_codex_bridge'].BRIDGE.stop_work()
         rotation=self.ns.get('CODEX_LIMITS')
-        if session=='codex' and key!='escape' and rotation and rotation.limit_pause().get('active'):
+        if session=='codex' and key!='escape' and rotation and rotation.dispatch_pause().get('active'):
             return False,'Codex на паузе по лимитам. Новые задания отправляй через поле сообщения: они сохранятся в очереди.'
         keys = {'escape': '\x1b', 'enter': '\r', 'up': '\x1b[A', 'down': '\x1b[B'}
         if session not in self.locks or key not in keys:

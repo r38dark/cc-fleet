@@ -868,50 +868,5 @@ class ConsoleColors(unittest.TestCase):
 
 
 
-BANNER_JS = """
-const LANG='ru';
-const document={getElementById:()=>null};
-let T=1000000000000;Date.now=()=>T;
-const tr=(k,...a)=>a.length?k+'('+a.join(',')+')':k;
-const el={hidden:true,className:'',innerHTML:''};
-const $=s=>s==='#ccPause'?el:null;
-%s
-const out=(kind)=>{ccpData={stale:false,level:'none',threshold:90,weekly_cap:99,accounts:{},active:'a',pause:{active:true,kind:kind,since:T/1000-5,resume_at:T/1000+600,reason:'r',override:false}};ccpRender();return el.innerHTML;};
-console.log(JSON.stringify({limits:out('session'),old:out('reserve')}));
-"""
-
-
-@unittest.skipUnless(__import__("shutil").which("node"), "нет node")
-class PauseBanner(unittest.TestCase):
-    """Баннер паузы по лимитам: обычный вид с будильником; запись прежнего служебного вида паузы показывается так же."""
-
-    @classmethod
-    def setUpClass(cls):
-        page = L.PAGE
-        i, j = page.index("let ccpData=null"), page.index("function ccpTick(){")
-        path = os.path.join(TMP, "banner.js")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(BANNER_JS % page[i:j])
-        r = subprocess.run(["node", path], capture_output=True, text=True, timeout=30)
-        assert r.returncode == 0, r.stderr
-        cls.b = json.loads(r.stdout)
-
-    def test_limits_pause_has_title_and_alarm_timer(self):
-        h = self.b["limits"]
-        self.assertIn("ccpPauseTitle", h)
-        self.assertIn("ccp-timer", h)
-        self.assertNotIn("data-grace", h)
-
-    def test_old_service_pause_record_is_an_ordinary_pause(self):
-        self.assertIn("ccpPauseTitle", self.b["old"])
-        self.assertNotIn("data-grace", self.b["old"])
-
-    def test_no_texts_of_the_removed_service_pause(self):
-        self.assertNotIn("ccpRes", L.PAGE)
-        self.assertNotIn("CCP_GRACE", L.PAGE)
-        tick = re.search(r"function ccpTick\(\)\{(.*?)\n\}\n", L.PAGE, re.S).group(1)
-        self.assertNotIn("dataset.grace", tick)
-
-
 if __name__ == "__main__":
     unittest.main()

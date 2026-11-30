@@ -97,6 +97,22 @@ class T(Base):
         s.p.avail['claude']['status'] = 'down'; s.assertEqual(s.wk.agents()['claude']['state'], 'limit')
         s.assertEqual(set(s.wk.public()), {'ok', 'agents'})
 
+    def test_header_marks_quota_held_providers_without_affecting_the_other_console(s):
+        class St:
+            def public(_):
+                return {'engines': {'claude': {'role': 'solo'}, 'codex': {'role': 'solo'}}}
+        s.p.state = St()
+        s.ns['pause_state'] = lambda: {'claude_limits': {'prod': {'waiting': True, 'hard': True}}}
+        rotation = type('Limits', (), {'dispatch_pause': lambda _: {'active': False}})()
+        s.ns['CODEX_LIMITS'] = rotation
+        state = s.wk.agents()
+        s.assertEqual(state['prod']['text'], 'пауза')
+        s.assertIn('по лимитам', state['prod']['label'])
+        s.assertEqual(state['codex']['state'], 'run')
+        rotation.dispatch_pause = lambda: {'active': True, 'hard': True, 'windows': [10080]}
+        s.ns['pause_state'] = lambda: {'claude_limits': {}}
+        s.assertIn('по лимитам', s.wk.agents()['codex']['label'])
+
     def test_leader_and_executor_states(s):
         class St:
             def public(_): return {'engines': {'claude': {'role': 'leader', 'label': 'Claude · оркестратор'}, 'codex': {'role': 'executor', 'label': 'Codex · исполнитель Claude'}}}

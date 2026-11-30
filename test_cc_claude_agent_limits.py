@@ -1,10 +1,6 @@
 """Независимые верхние состояния Claude используют установленные пороги гейта."""
 import datetime
 import json
-from pathlib import Path
-import re
-import shutil
-import subprocess
 import unittest
 
 import cc_remote_limits as limits
@@ -97,52 +93,24 @@ class States(unittest.TestCase):
         self.assertIn('prod',result)
 
 
-@unittest.skipUnless(shutil.which('node'), 'node unavailable')
-class Render(unittest.TestCase):
-    def test_both_claude_controls_restore_pause_after_override_and_do_not_bypass_100(self):
-        source=(Path(__file__).parent/'cc_limits.py').read_text()
-        function=re.search(r'^function ccpAgents\(d\)\{.*?^\}',source,re.S|re.M).group()
-        program="""
-const nodes=Object.fromEntries(['ccPauseDev','ccPauseProd'].map(id=>[id,{hidden:true,innerHTML:''}]));
-const document={getElementById:id=>nodes[id]},window={FLEET_TZ:'Asia/Irkutsk'},LANG='ru';
-const tr=(k,...a)=>[k,...a].join('|'),ccpEsc=String,ccpLeft=()=> 'left';
-"""+function+"""
-const s={window:'week',pct:99,threshold:99,waiting:true,can_override:true};
-ccpAgents({claude_limits:{claude:{...s},prod:{...s}}});const off=JSON.parse(JSON.stringify(nodes));
-ccpAgents({claude_limits:{claude:{...s,override:true,waiting:false},prod:{...s,override:true,waiting:false}}});const on=JSON.parse(JSON.stringify(nodes));
-ccpAgents({claude_limits:{prod:{...s,pct:100,can_override:false}}});
-console.log(JSON.stringify({off,on,hard:nodes.ccPauseProd}));
-"""
-        result=json.loads(subprocess.run(['node','-e',program],check=True,capture_output=True,text=True,timeout=10).stdout)
-        for item in result['off'].values():self.assertIn('ccpBtnOff',item['innerHTML'])
-        # кнопка каждого баннера шлёт СВОЙ аккаунт (раньше один общий флаг на оба)
-        self.assertIn("ccpToggle('off',this,'claude')",result['off']['ccPauseDev']['innerHTML'])
-        self.assertIn("ccpToggle('off',this,'prod')",result['off']['ccPauseProd']['innerHTML'])
-        self.assertIn("ccpToggle('on',this,'prod')",result['on']['ccPauseProd']['innerHTML'])
-        for item in result['on'].values():self.assertIn('ccpBtnOn',item['innerHTML'])
-        self.assertNotIn('ccpBtnOff',result['hard']['innerHTML'])
+    def test_weekly_reset_can_be_shown_when_the_five_hour_sample_is_missing(self):
+        sample = row(100)
+        sample.pop("five_hour")
+        state = self.states(remote={"r": sample})["prod"]
+        self.assertTrue(state["waiting"])
+        self.assertTrue(state["hard"])
+        self.assertEqual(state["windows"], [{"window": "week", "resume_at": NOW + 7200}])
 
-    def test_both_banners_render_and_disappear_independently(self):
-        source = (Path(__file__).parent / 'cc_limits.py').read_text()
-        function = re.search(r'^function ccpAgents\(d\)\{.*?^\}', source, re.S | re.M).group()
-        program = """
-const nodes=Object.fromEntries(['ccPauseDev','ccPauseProd'].map(id=>[id,{hidden:true,innerHTML:''}]));
-const document={getElementById:id=>nodes[id]},window={FLEET_TZ:'Asia/Irkutsk'},LANG='ru';
-const tr=(k,...args)=>[k,...args].join('|'),ccpEsc=s=>String(s),ccpLeft=()=> 'left';
-""" + function + """
-const d={remote:true,claude_limits:{claude:{window:'week',pct:100,threshold:99,resume_at:1800007200,waiting:true},prod:{window:'week',pct:99,threshold:99,resume_at:1800432000,waiting:true}}};
-const count=ccpAgents(d),before=JSON.parse(JSON.stringify(nodes));
-delete d.claude_limits.claude;ccpAgents(d);
-console.log(JSON.stringify({count,before,after:nodes}));
-"""
-        process = subprocess.run(['node', '-e', program], check=True, capture_output=True, text=True, timeout=10)
-        result = json.loads(process.stdout)
-        self.assertEqual(result['count'], 2)
-        self.assertIn('Claude DEV|100', result['before']['ccPauseDev']['innerHTML'])
-        self.assertIn('Claude PROD|99', result['before']['ccPauseProd']['innerHTML'])
-        self.assertTrue(result['after']['ccPauseDev']['hidden'])
-        self.assertFalse(result['after']['ccPauseProd']['hidden'])
+    def test_one_expired_window_does_not_hide_the_other_hold(self):
+        sample = row(100, session=100, session_reset=-300)
+        state = self.states({"a": sample})["claude"]
+        self.assertEqual(state["windows"], [{"window": "week", "resume_at": NOW + 7200}])
+
+    def test_disabling_the_weekly_policy_does_not_hide_a_five_hour_hold(self):
+        state = self.states({"a": row(99, session=94)}, weekly_pause=False)["claude"]
+        self.assertTrue(state["waiting"])
+        self.assertEqual(state["windows"], [{"window": "5h", "resume_at": NOW + 3600}])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

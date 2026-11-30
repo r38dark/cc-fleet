@@ -142,7 +142,7 @@ JS = r"""
 // [agy] Antigravity (agy) independent 3rd executor: console tab, overview tile, account card, pause/override banner, modals.
 (function(){try{
 var base=(typeof API!=='undefined'?API:location.origin+'/cc-hook/'),tok=(typeof TOKEN!=='undefined'?TOKEN:'');
-var agySnap=null,agyLim=null,agyBr=null,agyCli=null,agyWrap=null,agyModalsBound=false,agyPauseOpen=false;
+var agySnap=null,agyLim=null,agyBr=null,agyCli=null,agyWrap=null,agyModalsBound=false;
 var WD=new Intl.DateTimeFormat('ru',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:window.FLEET_TZ});
 var CK=new Intl.DateTimeFormat('ru',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:window.FLEET_TZ});
 var DY=new Intl.DateTimeFormat('ru',{day:'2-digit',month:'2-digit',timeZone:window.FLEET_TZ});
@@ -373,17 +373,17 @@ window.agyConsStart=async function(P){
     var r=await fetch(base+'console?token='+tok+'&s=agy');var d=await r.json();
     if(P.k!=='agy'||requestSeq<P.applied)return;
     P.applied=requestSeq;
-    if(!d.ok){dot.className='termdot err';return;}
+    if(!d.ok){consoleUnavailable(P,dot,d.message);return;}
     dot.className='termdot';
     if(d.running){if(d.started!==P.cxRun){P.cxRun=d.started;ccConsoleHistory(P);}}
     else P.cxRun=null;
-    idleUi(P,d,dot,d.quota_paused?'Antigravity на паузе по лимитам.':'Консоль Antigravity не запущена.','Antigravity',d.running?null:{id:'agy',label:'Запустить',disabled:false});
+    idleUi(P,d,dot,'Консоль Antigravity не запущена.','Antigravity',d.running?null:{id:'agy',label:'Запустить',disabled:false});
     var atBottom=box.scrollTop+box.clientHeight>=box.scrollHeight-20;
     P.cur.innerHTML=typeof fitSep==='function'?fitSep(d.current||'',box):(d.current||'');
     if(typeof fitPane==='function')fitPane(P);
     box.classList.toggle('termempty',!P.idle.hidden&&!P.cur.textContent.trim()&&!P.hist.textContent.trim());
     if(atBottom)box.scrollTop=box.scrollHeight;
-   }catch(e){dot.className='termdot err';}
+   }catch(e){if(P.k==='agy'&&requestSeq>=P.applied){P.applied=requestSeq;consoleUnavailable(P,dot);}}
   };
  }
  if(typeof window.paneGo==='function'){
@@ -810,151 +810,17 @@ function openSettings(anchor){
  if(window.fleetPlace&&anchor)window.fleetPlace(p,anchor,420);
 }
 
-// Render #agyPause banner — exact same compact layout, typography, and live countdown timer as Claude & Codex!
-function agyLeft(ms){
- if(typeof ccpLeft==='function')return ccpLeft(ms);
- var s=Math.max(0,Math.ceil((ms-Date.now())/1000)),d=Math.floor(s/86400);s%=86400;
- var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
- var p=function(x){return String(x).padStart(2,'0');};
- return d?(d+' д '+h+' ч'):(p(h)+':'+p(m)+':'+p(sec));
-}
-function agyAt(ms,week){
- if(!ms)return '';
- var d=new Date(ms);
- if(week)return WD.format(d).replace(/,/g,'');
- return clk(d);
-}
-function renderPauseBanner(){
- var el=$i('agyPause');
- if(!el){
-  var cxp=$i('cxPause');
-  if(!cxp)return;
-  el=document.createElement('div');
-  el.id='agyPause';el.className='ccpause lvl-pause';el.hidden=true;
-  cxp.insertAdjacentElement('afterend',el);
- }
- var n=agyLim&&agyLim.limit_notice;
- var p=agyLim&&agyLim.limit_pause;
- var active=n&&n.active;
- document.documentElement.classList.toggle('ag-pause-agy',!!(p&&p.active));
- if(!active){el.hidden=true;el.innerHTML='';return;}
- var prev=el.querySelector(':scope > details');if(prev)agyPauseOpen=prev.open;
- var isHard=!!n.hard;
- var isPaused=!!(p&&p.active);
- var isOver=!!n.override&&!isPaused;
- var upMs=(n.resume_at||0)*1000;
- var mins=n.windows||[];
- var isWeekOnly=mins.indexOf(10080)>=0&&mins.indexOf(300)<0;
- var wins=(n.window_names||[]).join(', ')||'лимит';
- var at=upMs?agyAt(upMs,isWeekOnly):'';
- var acc=(agySnap&&agySnap.accounts&&agySnap.accounts[0])||{};
- var wmap={};(acc.windows||[]).forEach(function(w){wmap[w.mins]=w;});
- var p5=pctVal(wmap[300]),p7=pctVal(wmap[10080]);
- var mainPct=isWeekOnly?(p7!=null?Math.round(p7)+'%':''):(p5!=null?Math.round(p5)+'%':'');
- var brief=isHard?('Antigravity · '+wins+' 100%'+(at?' до '+at:''))
-  :isOver?('Antigravity · пауза отключена вручную ('+wins+' до 100%)')
-  :('Antigravity · '+wins+(mainPct?' '+mainPct:'')+(at?' до '+at:''));
- var fullTitle=isHard?('Лимит Antigravity исчерпан (100%)'+(at?' до '+at:''))
-  :isOver?('Пауза Antigravity отключена вручную — работа до 100%')
-  :('Antigravity на паузе по лимитам'+(at?' до '+at:''));
- var sub=isHard?'Настоящий лимит аккаунта исчерпан. Очередь отправится автоматически после сброса окна.'
-  :isOver?'Входящие сообщения идут сразу до 100%. Пауза включится обратно автоматически после сброса окна.'
-  :'Достигнут настроенный порог ('+(agyLim.threshold||90)+'% / '+(agyLim.weekly_cap||99)+'%). Новые сообщения копятся в очереди.';
- var queued=(agyBr&&agyBr.bridge&&agyBr.bridge.queued)||0;
- var chip='<span class="ccp-chip hot">Antigravity <b>'+(p5==null?'?':Math.round(p5)+'%')+'</b>'+(p7!=null?' · нед <b>'+Math.round(p7)+'%</b>':'')+'</span>';
- var timer=upMs?'<div class="ccp-timer" data-until="'+upMs+'"><div class="t">'+esc(agyLeft(upMs))+'</div><div class="l">до сброса окна</div></div>':'';
- var btn='';
- if(!isHard&&n.can_override!==false){
-  btn=isOver
-   ?'<button type="button" class="ccp-btn" id="agyPauseToggle" data-over="0">Включить паузу</button>'
-   :'<button type="button" class="ccp-btn" id="agyPauseToggle" data-over="1">Отключить паузу (до 100%)</button>';
- }
- var hint=(queued?'В очереди: '+queued+'. ':'')+(isHard?'Доступность обновится после сброса.':'Можно доработать остаток до 100% или дождаться автосброса.');
- el.className='ccpause '+(isHard?'lvl-hard':isOver?'lvl-off':'lvl-pause');
- el.innerHTML='<details class="fleet-pause-fold"'+(agyPauseOpen?' open':'')+'><summary class="fleet-pause-summary">'
-  +'<span class="ccp-dot"></span>'
-  +'<span class="ccp-title">'+esc(brief)+'</span>'
-  +timer
-  +'<svg viewBox="0 0 24 24" class="fleet-pause-chevron" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-  +'</summary><div class="fleet-pause-content"><div class="ccp-body">'
-  +'<div class="ccp-title">'+esc(fullTitle)+'</div>'
-  +'<div class="ccp-sub">'+esc(sub)+'</div>'
-  +'<div class="ccp-meta">'+chip+'</div>'
-  +'<div class="ccp-actions">'+btn+'<span class="ccp-hint">'+esc(hint)+'</span></div>'
-  +'</div></div></details>';
- el.hidden=false;
- el.querySelector('details').addEventListener('toggle',function(e){agyPauseOpen=e.target.open;});
- var tbtn=$i('agyPauseToggle');
- if(tbtn){
-  tbtn.onclick=async function(ev){
-   ev.preventDefault();ev.stopPropagation();
-   tbtn.disabled=true;
-   var r=await apiPost('agy/limits/config',{pause_override:tbtn.dataset.over==='1'});
-   sToast(r.ok?'✅ '+r.message:'⚠ '+r.message);
-   await loadAll(false);
-  };
- }
-}
-function agyPauseTick(){
- var t=document.querySelector('#agyPause .ccp-timer');if(!t)return;
- var until=+t.dataset.until;if(!until)return;
- var el=t.querySelector('.t');if(el)el.textContent=agyLeft(until);
-}
-setInterval(agyPauseTick,1000);
+window.agyQuotaToggle=async function(off,btn){
+ btn.disabled=true;
+ try{
+  const r=await apiPost('agy/limits/config',{pause_override:off});
+  sToast((r.ok?'✅ ':'⚠ ')+r.message);
+  if(r.ok)await loadAll(false);
+ }catch(e){sToast('⚠ '+e.message);}
+ finally{btn.disabled=false;}
+};
 
-// Wire translucent console countdown overlay (#ccps) + Active Accounts top-border pill badge (limxBadges) + CLI version badge (#ccliBadge / #ccliPv)
-(function hookLimxAndCli(){
- if(typeof window.limxState==='function'){
-  var _limxState=window.limxState;
-  window.limxState=function(k){
-   if(k!=='agy')return _limxState(k);
-   try{
-    var p=agyLim&&agyLim.limit_pause,n=agyLim&&agyLim.limit_notice;
-    var acc=(agySnap&&agySnap.accounts&&agySnap.accounts[0])||{};
-    var wins=(acc.windows||[]).map(function(w){
-     var t=w&&w.resets_at?Date.parse(w.resets_at):NaN;
-     return {win:w.mins===300?'5h':w.mins===10080?'week':'',pct:typeof w.pct==='number'?w.pct:null,until:isNaN(t)?0:t};
-    });
-    var pause=null;
-    if(p&&p.active&&!p.hard){pause={until:(+(p.resume_at||0))*1000};}
-    var reported=!!(n&&n.active&&n.hard&&!wins.some(function(w){return w.pct>=100;}));
-    if(typeof limxPick==='function')return limxPick(pause,wins,reported,Date.now());
-    if(pause)return {kind:'pause',win:'',until:pause.until};
-    return null;
-   }catch(e){return null;}
-  };
- }
- if(typeof window.limxTitle==='function'){
-  var _limxTitle=window.limxTitle;
-  window.limxTitle=function(k,s){
-   if(k==='agy'&&typeof limxText==='function')return 'Antigravity: '+limxText(s)+'. Новые действия ждут сброса, беседа сохранена.';
-   return _limxTitle(k,s);
-  };
- }
- if(typeof window.ccpsWindows==='function'){
-  var _ccpsWindows=window.ccpsWindows;
-  window.ccpsWindows=function(k,s){
-   if(k!=='agy')return _ccpsWindows(k,s);
-   var n=(agyLim&&(agyLim.limit_pause&&agyLim.limit_pause.active?agyLim.limit_pause:agyLim.limit_notice))||{};
-   var mins=n.windows||[];
-   var resets=n.resets||{};
-   var out=mins.map(function(m){
-    return {window:m===300?'5h':m===10080?'week':'',resume_at:resets[m]||resets[String(m)]||(mins.length===1?n.resume_at:0)||0};
-   });
-   if(!out.length)out=[{window:s.win||'',resume_at:(s.until||0)/1000}];
-   return out;
-  };
- }
- if(typeof window.ccpsHtml==='function'){
-  var _ccpsHtml=window.ccpsHtml;
-  window.ccpsHtml=function(k){
-   if(k!=='agy')return _ccpsHtml(k);
-   var p=agyLim&&agyLim.limit_pause;
-   if(!(p&&p.active)||p.hard)return '';
-   var upMs=(p.resume_at||0)*1000;
-   return '<b>⏸ Antigravity на паузе</b>'+(upMs?' до '+agyAt(upMs,false)+' ('+agyLeft(upMs)+')':'')+'. Новые сообщения встают в очередь.';
-  };
- }
+(function hookCli(){
  // Integrate Antigravity CLI version & updates into #ccliBadge, #ccliPop, #ccliBox, and console corner pill (#ccliPv)
  if(typeof window.ccliLoad==='function'){
   var _ccliLoad=window.ccliLoad;
@@ -1089,7 +955,7 @@ function buildAccordionWrap(){
 // Render tile in #fleetLiveRows and account section in #fleetAccountsFold
 function renderTileAndCard(){
  var avail=agySnap&&agySnap.available;
- var paused=!!(agyLim&&agyLim.limit_pause&&agyLim.limit_pause.active);
+ var paused=!!limxState('agy');
  document.documentElement.classList.toggle('ag-live-agy',!!(avail&&agySnap.runtime&&agySnap.runtime.running&&!paused));
 
  if(!avail){
@@ -1193,7 +1059,8 @@ async function loadAll(force){
    if(typeof ccliData!=='undefined'&&ccliData&&agyCli.kind)ccliData.agy=agyCli;
   }
   try{localStorage.setItem('cc_has_agy',agySnap&&agySnap.available?'1':'0');}catch(e){}
-  renderPauseBanner();
+  agyQuotaData=mergeQuotaState(agyLim?.limit_pause,agyLim?.limit_notice);
+  document.documentElement.classList.toggle('ag-pause-agy',!!limxState('agy'));
   renderTileAndCard();
   syncInstButton();
   renderTabLimits();
@@ -1236,22 +1103,17 @@ function mkLimWin(pct,reached,resetAt,isWeek,domPct,domTxt){
 }
 function readEngineLimits(k){
  var d=domWins(k),snap=typeof lastSnap!=='undefined'?lastSnap:null;
- var ccp=typeof ccpData!=='undefined'?ccpData:null;
- var cxl=typeof cxlpData!=='undefined'?cxlpData:null;
- var rootCl=document.documentElement.classList;
- var paused=false,s5=null,wk=null;
+ var cxl=cxlpData;
+ var paused=!!limxState(k),s5=null,wk=null;
  if(k==='claude'){
-  paused=rootCl.contains('ag-pause-claude')||!!(ccp&&((ccp.pause&&ccp.pause.active)||(ccp.claude_limits&&ccp.claude_limits.claude&&ccp.claude_limits.claude.waiting)));
   var a=snap&&snap.accounts&&snap.accounts[snap.active];
   s5=mkLimWin(a&&a.five_hour&&a.five_hour.pct,false,a&&a.five_hour&&a.five_hour.resets_at,false,d.p5,d.t5);
   wk=mkLimWin(a&&a.seven_day&&a.seven_day.pct,false,a&&a.seven_day&&a.seven_day.resets_at,true,d.p7,d.t7);
  }else if(k==='prod'){
-  paused=rootCl.contains('ag-pause-prod')||!!(ccp&&ccp.remote_pause&&ccp.remote_pause.active);
   var rm=snap&&snap.remote,rk=rm&&Object.keys(rm)[0],m=rk?rm[rk]:null;
   s5=mkLimWin(m&&m.five_hour&&m.five_hour.pct,false,m&&m.five_hour&&m.five_hour.resets_at,false,d.p5,d.t5);
   wk=mkLimWin(m&&m.seven_day&&m.seven_day.pct,false,m&&m.seven_day&&m.seven_day.resets_at,true,d.p7,d.t7);
  }else if(k==='codex'){
-  paused=rootCl.contains('ag-pause-codex')||!!(cxl&&cxl.active&&cxl.paused);
   var ca=typeof cxLimAcc==='function'?cxLimAcc():null;
   var c5=null,c7=null;
   if(ca&&ca.windows){
@@ -1264,7 +1126,6 @@ function readEngineLimits(k){
   s5=mkLimWin(c5&&c5.pct,c5&&c5.reached,c5&&c5.resets_at,false,d.p5,d.t5);
   wk=mkLimWin(c7&&c7.pct,c7&&c7.reached,c7&&c7.resets_at,true,d.p7,d.t7);
  }else if(k==='agy'){
-  paused=rootCl.contains('ag-pause-agy')||!!(agyLim&&agyLim.limit_pause&&agyLim.limit_pause.active);
   var acc=(agySnap&&agySnap.accounts&&agySnap.accounts[0])||{};
   var w5=null,w7=null;
   (acc.windows||[]).forEach(function(w){if(w&&w.mins===300)w5=w;else if(w&&w.mins===10080)w7=w;});
@@ -1323,7 +1184,7 @@ function syncWkAgy(){
   if(cx&&cx.nextSibling)bar.insertBefore(seg,cx.nextSibling);else bar.appendChild(seg);
  }
  var rt=(agySnap&&agySnap.runtime)||{};
- var paused=!!(agyLim&&agyLim.limit_pause&&agyLim.limit_pause.active);
+ var paused=!!limxState('agy');
  var on=!!(rt.running&&!paused);
  var en=typeof LANG!=='undefined'&&LANG==='en';
  var stTxt=paused?(en?'paused':'пауза'):on?(en?'running':'работает'):(en?'ready':'готов');
@@ -1381,7 +1242,7 @@ function installTopObservers(){
  window.addEventListener('orientationchange',schedTopSync,{passive:true});
  if(typeof MutationObserver!=='undefined'){
   var bObs=new MutationObserver(function(){schedFitConsole();schedTopSync();});
-  ['ccPause','ccPauseDev','ccPauseProd','cxPause','agyPause','updBanner'].forEach(function(id){
+  ['updBanner'].forEach(function(id){
    var el=$i(id);if(el)bObs.observe(el,{attributes:true,childList:true,subtree:true});
   });
   var tw=document.querySelector('.termwrap');
@@ -1394,12 +1255,12 @@ function installTopObservers(){
  }
  if(typeof ResizeObserver!=='undefined'){
   var szObs=new ResizeObserver(function(){schedFitConsole();});
-  ['ccPause','ccPauseDev','ccPauseProd','cxPause','agyPause','updBanner'].forEach(function(id){
+  ['updBanner'].forEach(function(id){
    var el=$i(id);if(el)szObs.observe(el);
   });
   var hdr=document.querySelector('.hdr');if(hdr)szObs.observe(hdr);
  }
- ['cxRender','cxlpRender','renderCards'].forEach(function(fn){
+ ['cxRender','renderCards'].forEach(function(fn){
   if(typeof window[fn]==='function'&&!window[fn]._agyTopWrapped){
    var orig=window[fn];
    window[fn]=function(){var res=orig.apply(this,arguments);schedTopSync();return res;};
