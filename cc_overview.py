@@ -524,7 +524,7 @@ html:root:root #cxMenu[data-engine="claude"]{--fleet-accent:var(--fleet-claude);
 .fleet-compact-window[data-tone="warn"] .fleet-compact-used{color:var(--warn)}
 .fleet-compact-range{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--txt);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fleet-compact-arrow{font-style:normal;color:var(--fleet-muted)}
-@media(max-width:900px){.fleet-live-summary{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px 12px}.fleet-live-expand{position:static;transform:none;order:9;align-self:flex-end}.fleet-compact-account{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}}
+@media(max-width:1019px){.fleet-live-summary{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px 12px}.fleet-live-expand{position:static;transform:none;order:9;align-self:flex-end}.fleet-compact-account{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}}
 @media(min-width:1501px) and (max-width:1750px){.fleet-live-fold[open] .fleet-live-account{grid-template-columns:minmax(100px,1fr) minmax(160px,190px) 145px 245px;gap:10px}}
 @media(max-width:1500px){.fleet-live-fold[open]>.fleet-live-rows{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:641px) and (max-width:900px){.fleet-live-fold[open] .fleet-live-account{grid-template-columns:minmax(90px,1fr) minmax(145px,175px) 145px 245px;gap:10px}}
@@ -546,7 +546,7 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account:focus-
 .fleet-acc.open .fleet-live-identity{cursor:pointer}
 .fleet-acc.open .fleet-live-name::after{content:"⌃";display:inline-block;margin-left:7px;color:var(--fleet-muted);font-weight:400;font-size:12px;vertical-align:-2px}
 .fleet-acc.open .fleet-live-identity:hover .fleet-live-name::after{color:var(--txt)}
-@media(max-width:900px){html:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{grid-template-columns:minmax(0,1fr);column-gap:0;padding:0 12px}html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{position:relative;padding:9px 24px 9px 0}.fleet-acc-chev{position:absolute;right:2px;top:12px}}
+@media(max-width:1019px){html:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{grid-template-columns:minmax(0,1fr);column-gap:0;padding:0 12px}html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{position:relative;padding:9px 24px 9px 0}.fleet-acc-chev{position:absolute;right:2px;top:12px}}
 @media(max-width:640px),(max-width:1000px) and (pointer:coarse){html:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{padding:0 10px}html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc>.fleet-live-account{margin:8px -4px}}
 @media(max-width:640px){.fleet-live-summary{grid-template-columns:minmax(0,1fr);padding:10px}.fleet-live-expand{grid-column:1;grid-row:auto;justify-self:end;min-height:28px;padding:3px 0 0}.fleet-live-collapse{min-height:30px}.fleet-live-footer{padding-right:10px}}
 
@@ -729,7 +729,7 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{paddin
 html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc>.fleet-live-account{margin:6px 0}
 .fleet-acc-chev{display:block;width:7px;height:7px;padding:0;margin:0 3px 4px 0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);font-size:0}
 .fleet-acc.open .fleet-live-name::after{content:"";width:6px;height:6px;margin-left:9px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(225deg);vertical-align:0}
-@media(max-width:900px){html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{padding-left:14px;padding-right:32px}.fleet-acc-chev{right:18px;top:16px}}
+@media(max-width:1019px){html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{padding-left:14px;padding-right:32px}.fleet-acc-chev{right:18px;top:16px}}
 /* Управление аккаунтами свёрнуто до явного открытия. */
 .fleet-accounts-fold>.fleet-accounts-intro{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:10px 14px;margin:0;cursor:pointer;list-style:none;border:1px solid var(--fleet-line);border-radius:9px;background:var(--card)}
 .fleet-accounts-fold>.fleet-accounts-intro::-webkit-details-marker{display:none}
@@ -779,7 +779,7 @@ html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[da
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="model"] .fleet-compact-label::after,
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="effort"] .fleet-compact-label::after{content:":"}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="week"] .fleet-compact-range::before{content:"";flex:none;width:13px;height:13px;background:var(--fleet-muted);-webkit-mask:var(--cal) center/contain no-repeat;mask:var(--cal) center/contain no-repeat}
-@media(min-width:901px){
+@media(min-width:1020px){
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{display:flex;flex-wrap:nowrap;align-items:center;gap:0 14px;overflow:hidden;white-space:nowrap}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-name{flex:none;display:inline-flex;align-items:center;max-width:none;height:20px;padding-right:14px;border-right:1px solid var(--fleet-line);font-size:13px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-warning{flex:none}
@@ -817,11 +817,11 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-n
 .fleet-compact-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;grid-column:1}
 .fleet-compact-prof{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:13px;font-size:11px;line-height:13px;font-weight:500;color:var(--fleet-muted)}
 .fleet-compact-prof:empty{display:none}
-@media(min-width:901px){
+@media(min-width:1020px){
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-id{flex:0 0 var(--cid);box-sizing:border-box;max-width:none;padding-right:14px;border-right:1px solid var(--fleet-line)}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-id>.fleet-compact-name{flex:none;max-width:none;padding-right:0;border-right:0}
 }
-@media(max-width:900px){
+@media(max-width:1019px){
  .fleet-compact-id{flex:0 0 100%;max-width:100%}
  .fleet-compact-id>.fleet-compact-name{max-width:100%}
  .fleet-compact-prof::before{content:"Профиль: "}
@@ -829,26 +829,22 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-n
 
 /* Общая ширина оставляет место для подписей и полных значений effort. */
 #fleetActiveAccounts.fleet-acc-mode{--cid:172px;--cmod:172px;--ceff:105px;--cses:128px}
-@media(min-width:901px) and (max-width:1579px){
+@media(min-width:1020px) and (max-width:1579px){
  #fleetActiveAccounts.fleet-acc-mode{--cid:160px;--cmod:160px;--ceff:100px;--cses:118px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{column-gap:9px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-id{padding-right:10px}
-}
-@media(min-width:901px) and (max-width:1019px){
- #fleetActiveAccounts.fleet-acc-mode{--cid:140px;--cmod:148px}
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-warning{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
 }
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-model b,
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-model,
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort{overflow:hidden}
-@media(min-width:901px){
+@media(min-width:1020px){
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-model,
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="model"]{flex:0 0 var(--cmod)}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort,
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="effort"]{flex:0 0 var(--ceff)}
 }
-@media(max-width:900px){
+@media(max-width:1019px){
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-model,
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="model"]{flex:0 0 138px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort,
@@ -859,7 +855,7 @@ html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort{ov
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="session"]{flex:0 0 auto;min-width:var(--cses)}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="session"] .fleet-compact-range{white-space:nowrap}
 }
-@media(min-width:641px) and (max-width:900px){#fleetActiveAccounts.fleet-acc-mode{--cses:0px}}
+@media(min-width:641px) and (max-width:1019px){#fleetActiveAccounts.fleet-acc-mode{--cses:0px}}
 
 /* единое окно «Точно? Отмена / Да» для кнопок быстрого доступа (window.fleetAsk) */
 .fleet-ask{z-index:100000}.fleet-ask[hidden]{display:none}  /* выше окон плиток агентов (z-index 99999): раньше подтверждение пряталось под ними */
