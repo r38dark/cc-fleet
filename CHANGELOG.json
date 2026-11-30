@@ -2,6 +2,26 @@
   "_comment": "История изменений для «⚙ Настройки → Обновления». Новые версии сверху. Каждый релиз добавляет сюда запись: v, date, ru/en {t: заголовок, p: до трёх коротких пунктов}.",
   "versions": [
     {
+      "v": "2.1.16",
+      "date": "2026-11-30",
+      "ru": {
+        "t": "Единые карточки аккаунтов и соединение Codex с Telegram",
+        "p": [
+          "У Claude, Codex и Antigravity одинаковые подписи «Модель» и «Effort» и выровненные колонки. На узких экранах данные переносятся без обрезки времени сброса.",
+          "В блоке «Аккаунты и лимиты» у всех провайдеров одинаковые действия «Обновить» и «Настройки». Убраны метки выбора и подсказка об автоматической смене аккаунтов.",
+          "Codex предпочитает IPv4 при прямом соединении с Telegram и использует IPv6, если IPv4 недоступен."
+        ]
+      },
+      "en": {
+        "t": "Consistent account cards and Codex Telegram connectivity",
+        "p": [
+          "Claude, Codex, and Antigravity share the same Model and Effort columns. Narrow layouts wrap account data and keep quota reset times visible.",
+          "The Accounts and Limits cards share Refresh and Settings actions. Removed old account selection and switching captions.",
+          "Codex prefers IPv4 for direct Telegram connections and keeps IPv6 as a fallback."
+        ]
+      }
+    },
+    {
       "v": "2.1.15",
       "date": "2026-11-30",
       "ru": {
