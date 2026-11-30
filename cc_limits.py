@@ -5602,7 +5602,7 @@ function renderCards(d){
 // время последнего обновления данных — в подсказки зелёной точки и кнопки «Обновить»
 function setUpd(ts){const t=tr('updated')+' '+new Date(ts*1000).toLocaleTimeString(LANG==='en'?'en-GB':'ru');$('#termDot').title=t;$('#rfBtn').title=tr('refresh')+' · '+t}
 async function load(refresh){
- const r=await fetch(API+'limits?token='+TOKEN+(refresh?'&refresh=1':''));const d=await r.json();
+ const r=await fetch(API+'limits?token='+TOKEN+(refresh?'&refresh=1':''));if(!r.ok)return false;const d=await r.json();
  lastSnap=d;noProdSync();devSync();consFollow(d);
  document.documentElement.classList.toggle('claude-linked',claudeLinked());
  if(d.config&&d.config.threshold)THR=d.config.threshold;
@@ -5611,6 +5611,7 @@ async function load(refresh){
  renderLimitLabels();renderCards(d);
  setUpd(d.ts);
  renderModel(d.model);
+ return true;
 }
 let lastCandidates=[];
 let poolScanned=false;
@@ -6701,8 +6702,9 @@ async function cxLoad(refresh){
  cxBusy=true;
  try{
   const r=await fetch(API+'chatgpt?token='+TOKEN+(refresh?'&refresh=1':''));const d=await r.json();
-  if(d&&d.ok){cxData=d;cxRender();cxbRender();cxAll();}
- }catch(e){}
+  if(r.ok&&d?.ok){cxData=d;cxRender();cxbRender();cxAll();return true;}
+  return false;
+ }catch(e){return false;}
  finally{cxBusy=false;if(cxAgain){cxAgain=false;cxLoad(true);}}
 }
 async function cxRenew(slot,btn){
@@ -7441,6 +7443,11 @@ function ccpPartStrip(){
  let box=document.getElementById('ccps');
  const states=Object.fromEntries(Object.keys(LIMX_NAMES).map(k=>[k,limxState(k)]));
  ccpBannerRender(states);
+ if(window.fleetLimitState){
+  for(const badge of document.querySelectorAll('.fleet-card-state[data-limit-engine]')){
+   window.fleetLimitState(badge,badge.dataset.limitEngine,badge.dataset.limitIssue);
+  }
+ }
  const fullscreen=document.documentElement.classList.contains('conly');
  for(const tab of wrap.querySelectorAll('.ctab[data-s],.tphd[data-k]')){
   const s=states[tab.dataset.s||tab.dataset.k];

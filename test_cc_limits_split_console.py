@@ -145,10 +145,11 @@ class Page(unittest.TestCase):
         self.assertIn("height:calc(clamp(388px,calc(100dvh - 382px),688px) + 39px)", L.PAGE)
         self.assertIn("height:calc(clamp(368px,calc(100dvh - 422px),658px) + 39px)", L.PAGE)
 
-    def test_claude_card_footer_has_a_visible_relogin_button(self):
-        # как у карточки PROD: «Войти заново» на виду в подвале, а не только в меню ⋯
-        self.assertIn("if(engine==='claude'&&footer&&!footer.querySelector('.fleet-footer-relogin'))", L.PAGE)
-        self.assertIn("reloginAsk(slot,rb)", L.PAGE)
+    def test_account_login_actions_remain_available_in_settings(self):
+        self.assertIn("accountTools.append(acts);", L.PAGE)
+        self.assertIn("pane.className='fleet-account-settings';pane.hidden=false", L.PAGE)
+        self.assertIn('onclick="reloginAsk(', L.PAGE)
+        self.assertIn('onclick="cxReloginAsk(', L.PAGE)
 
     def test_parts_are_the_three_models(self):
         # ключи частей: claude / prod / codex

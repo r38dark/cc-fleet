@@ -28,9 +28,11 @@ class SharedDates(unittest.TestCase):
     def test_dates_repaint_when_they_change(self):
         self.assertIn("m.subscription_since,m.login_expires", R.JS)  # в подписи перерисовки
 
-    def test_relogin_button_is_where_dev_has_it(self):
-        self.assertIn('class="btn-relogin fleet-footer-relogin rm-relogin"', R.JS)  # тот же класс, что у DEV, и свой rm-relogin для обработчика
-        self.assertIn(".fleet-remote-card .fleet-card-caption{flex:1 1 0;", R.CSS)   # подпись и кнопка в одной строке
+    def test_remote_limits_use_the_shared_footer_and_keep_login_in_settings(self):
+        self.assertIn('window.fleetLimitFooter(', R.JS)
+        self.assertIn('class="rm-relogin">Войти заново</button>', R.JS)
+        self.assertIn("reloginAsk('prod',b,true)", R.JS)
+        self.assertIn("fetch(base+'remote?refresh=1'", R.JS)
 
     def test_account_count_includes_the_second_server_tile(self):
         self.assertIn("function paintClaudeCount(local)", O.JS)

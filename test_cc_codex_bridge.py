@@ -43,6 +43,36 @@ def get_bytes(path):
         return f.read()
 
 
+class TelegramTransport(unittest.TestCase):
+    def setUp(self):
+        self.v6 = (br.socket.AF_INET6, br.socket.SOCK_STREAM, 6, "", ("2001:db8::1", 443, 0, 0))
+        self.v4 = (br.socket.AF_INET, br.socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443))
+        self.host = ("api.telegram.org", 443)
+
+    def test_prefers_ipv4_without_changing_response_timeout(self):
+        with unittest.mock.patch.object(br.socket, "getaddrinfo", return_value=[self.v6, self.v4]), \
+                unittest.mock.patch.object(br.socket, "create_connection") as connect:
+            conn = br._telegram_connect(self.host, 25, None)
+        connect.assert_called_once_with(self.v4[4], 2, None)
+        conn.settimeout.assert_called_once_with(25)
+
+    def test_falls_back_to_ipv6_before_any_request_is_sent(self):
+        sock = unittest.mock.Mock()
+        with unittest.mock.patch.object(br.socket, "getaddrinfo", return_value=[self.v6, self.v4]), \
+                unittest.mock.patch.object(br.socket, "create_connection", side_effect=[TimeoutError(), sock]) as connect:
+            self.assertIs(br._telegram_connect(self.host, 25, None), sock)
+        self.assertEqual(connect.call_args_list, [unittest.mock.call(self.v4[4], 2, None),
+                                                   unittest.mock.call(self.v6[4][:2], 25, None)])
+
+    def test_leaves_proxy_connections_to_the_system(self):
+        proxy = ("localproxy.test", 8443)
+        with unittest.mock.patch.object(br.socket, "getaddrinfo") as resolve, \
+                unittest.mock.patch.object(br.socket, "create_connection") as connect:
+            br._telegram_connect(proxy, 25, None)
+        resolve.assert_not_called()
+        connect.assert_called_once_with(proxy, 25, None)
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.saved_bridge = br.BRIDGE

@@ -224,7 +224,7 @@ function nextRenewal(iso){if(!iso)return'';var d=new Date(iso);if(isNaN(d))retur
 function buildStrip(){
  if(tile)return true;var rows=$i('fleetLiveRows'),sum=$i('fleetActiveSummary');if(!rows||!sum)return false;
  compact=document.createElement('span');compact.className='fleet-compact-account prod';compact.dataset.engine='prod';
- compact.innerHTML='<strong class="fleet-compact-name">Claude PROD</strong><span class="fleet-compact-warning"></span>'
+ compact.innerHTML='<span class="fleet-compact-id"><strong class="fleet-compact-name">Claude</strong><span class="fleet-compact-prof"></span></span><span class="fleet-compact-warning"></span>'
   +'<span class="fleet-compact-model"><span class="fleet-compact-label">Модель</span><b class="rm-cmodel">—</b></span>'
   +'<span class="fleet-compact-effort"><span class="fleet-compact-label">Effort</span><b class="rm-ceffort">—</b></span>'
   +'<span class="fleet-compact-window" data-window="session"><span class="fleet-compact-label">5ч</span><b class="fleet-compact-used">—</b><span class="fleet-compact-range">Время не получено</span></span>'
@@ -239,7 +239,7 @@ function buildStrip(){
  rows.appendChild(tile);return true}
 function paintStrip(m){
  if(!buildStrip())return;var wins=[m&&m.five_hour,m&&m.seven_day],st=m?status(m):'нет данных';
- var name='Claude',mail=m&&m.email||'',mname=m?modelName(m.model):'—',eff=m&&m.effort||'—';
+ var name='Claude',mail=m&&m.email||'',mname=m?modelName(m.model):'—',eff=String(m&&m.effort||'').trim()||'—';
  compact.dataset.state=m&&m.online&&!m.error?'ready':'warning';compact.dataset.online=m&&m.online?'1':'0';
  compact.querySelector('.fleet-compact-name').title=name+(mail?' · '+mail:'')+(m&&m.plan?' · '+m.plan.toUpperCase():'');
  compact.querySelector('.rm-cmodel').textContent=mname;compact.querySelector('.rm-ceffort').textContent=eff;
@@ -259,20 +259,29 @@ function paintStrip(m){
 function paintCard(m){
  var box=$i('cards');if(!box)return;var old=box.querySelector('.fleet-remote-card');
  if(!m){if(old){old.remove();if(window.fleetClaudeCount)window.fleetClaudeCount()}return}
- var md=rmode(),sig=JSON.stringify([m.email,m.plan,m.model,m.effort,m.five_hour,m.seven_day,m.subscription_since,m.login_expires,m.online,m.error,md.active,md.worker,md.to,md.busy,md.stage,md.error,md.pair&&md.pair.kind,md.tg,Math.floor(Date.now()/60000)]);
+ var sig=JSON.stringify([m.email,m.plan,m.model,m.effort,m.five_hour,m.seven_day,m.subscription_since,m.login_expires,m.online,m.error,Math.floor(Date.now()/60000)]);
  if(old&&old.dataset.sig===sig)return;
  var el=document.createElement('div');el.className='card fleet-remote-card';el.dataset.sig=sig;el.dataset.remote=m.id;
- var st=status(m),bad=st!=='онлайн';
- el.innerHTML='<div class="top"><div class="fleet-identity"><div class="fleet-titleline"><strong class="fleet-account-name" title="Claude PROD">Claude PROD</strong>'+(m.plan?'<span class="tag plan">'+esc(m.plan.toUpperCase())+'</span>':'')+'</div><span class="email" title="'+esc(m.email||'')+'">'+esc(m.email||'почта не получена')+'</span></div></div>'
-  +'<span class="fleet-card-state'+(bad&&!md.active?' off':' active')+'" title="'+esc(statusHint(m))+'">'+esc(md.active?'Работает здесь':st.charAt(0).toUpperCase()+st.slice(1))+'</span>'
-  +row('Сессия 5ч',m.five_hour,false)+row('Неделя',m.seven_day,true)
-  +'<div class="fleet-card-footer"><span class="fleet-card-caption">'+esc(md.error||(md.pair?md.pair.name:md.active?'Telegram у Claude на PROD':bad?(m.error==='token_expired'?'Токен устарел: цифр лимита нет':'Проверь сервер PROD'):'Claude на сервере PROD · токен остаётся там'))+'</span>'
-  +'<button type="button" class="btn-relogin fleet-footer-relogin rm-relogin" title="Новый вход в Claude на сервере PROD: ссылка и код, токен останется там">\ud83d\udd11 Войти заново</button>'
-  +'</div>';   // кнопки «Передать работу» в этой карточке нет: она живёт в плитке «Активные аккаунты»
+ var st=status(m),issue=st==='онлайн'?'':st.charAt(0).toUpperCase()+st.slice(1);
+ el.innerHTML='<div class="top"><div class="fleet-identity"><div class="fleet-titleline"><strong class="fleet-account-name" title="Claude">Claude</strong>'+(m.plan?'<span class="tag plan">'+esc(m.plan.toUpperCase())+'</span>':'')+'</div><span class="email" title="'+esc(m.email||'')+'">'+esc(m.email||'почта не получена')+'</span></div></div>'
+  +'<span class="fleet-card-state" hidden></span>'
+  +row('Сессия 5ч',m.five_hour,false)+row('Неделя',m.seven_day,true);
+ var badge=el.querySelector('.fleet-card-state');badge.title=statusHint(m);
+ window.fleetLimitState(badge,'prod',issue);
+ el.append(window.fleetLimitFooter([modelName(m.model),String(m.effort||'').trim()].filter(Boolean).join(' · '),refreshRemoteLimits,openRemoteSettings));
  try{var top=el.querySelector('.top');if(top&&window.fleetClaudeDates){var dbox=document.createElement('div');dbox.className='fleet-card-dates';
   window.fleetClaudeDates({renewal_next:nextRenewal(m.subscription_since),login_expires:m.login_expires,plan:m.plan}).forEach(function(x){dbox.appendChild(x)});top.after(dbox)}}catch(e){}
  if(old)old.replaceWith(el);else box.appendChild(el);
  if(window.fleetClaudeCount)window.fleetClaudeCount()}
+async function refreshRemoteLimits(){
+ var response=await fetch(base+'remote?refresh=1',{headers:{'X-CC-Token':tok}});
+ if(!response.ok)return false;
+ var data=await response.json();
+ if(data.ok===false)return false;
+ if(lastSnap){lastSnap.remote_mode=data;lastSnap.remote=data.limits||{};}
+ paint();if(typeof ccpLoad==='function')await ccpLoad();
+ return Object.values(data.limits||{}).some(a=>a.online&&!a.error);
+}
 var hadTab=null;
 // выбор модели и effort Claude на PROD: записывается в настройки там и применяется в запущенной сессии
 var qp=null,mdata=null,qnote='',qbad=false,qjob=false;
@@ -308,12 +317,13 @@ function thrNow(){var t=90,c=99;try{if(typeof THR!=='undefined')t=THR;if(typeof 
 function sBuild(){
  var x=$i('cxPopX');sp=document.createElement('div');sp.className='cxpop fleet-settings-panel rm-settings';sp.setAttribute('role','dialog');sp.setAttribute('aria-label','Настройки PROD');sp.hidden=true;
  sp.innerHTML='<div class="cxphead"><h3>Настройки PROD</h3><button type="button" class="hdrgear fleet-panel-close rm-sclose" aria-label="Закрыть настройки">'+(x?x.innerHTML:'×')+'</button></div>'
-  +'<div class="cxpbody"><section class="fleet-settings-group"><div class="fleet-settings-group-title">Переключение и лимиты</div>'
+  +'<div class="cxpbody"><section class="fleet-settings-group"><div class="fleet-settings-group-title">Лимиты</div>'
   +'<div class="fleet-cx-options"><label>Сессия, % <input class="rm-thr" type="number" min="50" max="99"></label><label>Неделя, % <input class="rm-cap" type="number" min="50" max="100"></label><button type="button" class="rm-ssave">Сохранить</button></div>'
-  +'<div class="fleet-catalog-note fleet-limit-hint">Пороги общие с Claude DEV: PROD берётся в работу, пока окно 5 часов и неделя ниже них. Сессия — с какого % окна 5 часов аккаунт считается занятым. Неделя — потолок недели.</div>'
-  +'<label class="fleet-card-auto" title="Claude останавливается на недельном потолке и не расходует остаток."><input type="checkbox" class="rm-wk"><span>Пауза на недельном потолке: остановить Claude на пороге недели, если переключаться некуда</span></label>'
-  +'<div class="fleet-catalog-note">Codex переключается вручную.</div></section>'
-  +'<section class="fleet-settings-group"><div class="fleet-settings-group-title">Модели в быстром меню</div><div class="fleet-catalog-note">Отмеченные модели показываются в быстром меню Claude и PROD; список общий. Применяется сразу.</div><div class="rm-smbox"></div></section></div>';
+  +'<div class="fleet-catalog-note fleet-limit-hint">Порог 5-часового и недельного лимита.</div>'
+  +'<label class="fleet-card-auto" title="Claude останавливается на недельном потолке и не расходует остаток."><input type="checkbox" class="rm-wk"><span>Останавливать Claude на недельном пороге</span></label>'
+  +'</section>'
+  +'<section class="fleet-settings-group"><div class="fleet-settings-group-title">Модели в быстром меню</div><div class="fleet-catalog-note">Отмеченные модели показываются в быстром меню Claude. Применяется сразу.</div><div class="rm-smbox"></div></section>'
+  +'<section class="fleet-settings-group"><div class="fleet-settings-group-title">Аккаунт</div><button type="button" class="rm-relogin">Войти заново</button></section></div>';
  document.body.appendChild(sp);
  sp.addEventListener('click',function(e){
   if(e.target.closest('.rm-sclose')){sClose();return}
@@ -327,12 +337,16 @@ function sBuild(){
    sToast('Пороги сохранены: сессия '+t+' %, неделя '+c+' %');try{typeof load==='function'&&load()}catch(e){}
   }).catch(function(){sToast('⚠ Панель не ответила')}).then(function(){b.disabled=false})});
  addEventListener('resize',function(){if(sp&&!sp.hidden)sPlace()});
- document.addEventListener('pointerdown',function(e){if(sp&&!sp.hidden&&!sp.contains(e.target)&&!e.target.closest('.rm-gear'))sClose()});
+ document.addEventListener('pointerdown',function(e){if(sp&&!sp.hidden&&!sp.contains(e.target)&&!e.target.closest('.rm-gear,.fleet-limit-actions [data-limit-action=settings]'))sClose()});
  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sp&&!sp.hidden)sClose()})}
 document.addEventListener('change',function(e){var c=e.target;if(!c||!c.classList||!c.classList.contains('rm-wk'))return;c.disabled=true;
  post('config',{weekly_pause:c.checked}).then(function(j){if(j&&j.error)throw new Error(j.error);try{if(lastSnap&&lastSnap.config)lastSnap.config.weekly_pause=c.checked}catch(e){}sToast(c.checked?'Пауза на недельном потолке включена':'Пауза на недельном потолке выключена')})
   .catch(function(){c.checked=!c.checked;sToast('⚠ Не сохранилось')}).then(function(){c.disabled=false})});
-function sPlace(){if(!sp||!spBtn)return;if(window.fleetPlace)return window.fleetPlace(sp,spBtn,580)}
+function sPlace(){
+ if(!sp||!spBtn)return;
+ if(!spBtn.isConnected)spBtn=document.querySelector('.fleet-remote-card [data-limit-action=settings]')||spBtn;
+ if(window.fleetPlace)return window.fleetPlace(sp,spBtn,580)
+}
 function sSync(){if(!sp)return;var w=sp.querySelector('.rm-wk'),on=false;
  try{on=!!(lastSnap&&lastSnap.config&&lastSnap.config.weekly_pause)}catch(e){}if(w&&document.activeElement!==w)w.checked=on}
 function sOpen(){
@@ -346,7 +360,11 @@ function sOpen(){
 function sClose(){if(!sp||sp.hidden)return;sp.hidden=true;if(spBtn)spBtn.setAttribute('aria-expanded','false');
  if(spMoved){var g=$i('fleetClaudeModels');if(g)[$i('poolList'),$i('checkNew')].forEach(function(n){if(n)g.append(n)});spMoved=false}
  mdata=null}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.rm-gear');if(!b||!tile||!tile.contains(b))return;e.stopPropagation();spBtn=b;if(sp&&!sp.hidden)sClose();else sOpen()});
+function openRemoteSettings(anchor){
+ if(sp&&!sp.hidden){if(spBtn===anchor){sClose();return;}sClose();}
+ spBtn=anchor;sOpen();
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.rm-gear');if(!b||!tile||!tile.contains(b))return;e.stopPropagation();openRemoteSettings(b)});
 function paint(){var m=mem();paintStrip(m);paintCard(m);ensureHand();paintHand();sSync();if(pp&&!pp.hidden&&rmode().busy&&!pBusy)pClose();var has=!!m;if(has!==hadTab){hadTab=has;try{typeof consTabs==='function'&&consTabs()}catch(e){}}}
 try{var prev=renderCards;renderCards=function(d){prev(d);try{paint()}catch(e){}}}catch(e){}
 setInterval(function(){if(!document.hidden)try{paint()}catch(e){}},15000);

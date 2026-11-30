@@ -9,8 +9,6 @@ html.conly #agyPause{display:none!important}
 .dchip.dx.agy .ddot{background:var(--fleet-agy)}
 .fleet-live-account.agy,.fleet-compact-account.agy{--live-accent:var(--fleet-agy)}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="agy"]{grid-column:1/-1}
-html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.agy{--cmod:155px;--cses:128px}
-@media(min-width:1380px) and (max-width:1579px){html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.agy{--cmod:148px}}
 .fleet-live-account[data-provider="agy"]{border-color:color-mix(in srgb,var(--fleet-agy) 38%,var(--fleet-line));background:linear-gradient(120deg,var(--fleet-agy-soft),var(--card) 60%)}
 .fleet-live-account[data-provider="agy"] .mirror-profile-button{border-color:color-mix(in srgb,var(--fleet-agy) 40%,var(--fleet-line))}
 .fleet-live-account.agy .mirror-profile-button .cxdot{background:var(--fleet-agy)}
@@ -974,11 +972,11 @@ function renderTileAndCard(){
  var r5=fmtReset(w5&&w5.resets_at,false),r7=fmtReset(w7&&w7.resets_at,true);
  var rc5=fmtCompactReset(w5&&w5.resets_at,false),rc7=fmtCompactReset(w7&&w7.resets_at,true);
  var modDisp=shortModel(rt.model||acc.model||'');
- var effName=rt.effort||acc.effort||'high';
+ var effName=String(rt.effort||acc.effort||'').trim(),effortSummary=effName?' · '+effName:'';
  var sub=fmtSub(acc.sub_until);
  var emailTxt=acc.email||'почта не получена';
  var planTxt=(acc.plan_label||'PRO').toUpperCase();
- var profLabel='Antigravity · Full'+(paused?' (пауза)':rt.running?' (работает)':'');
+ var profLabel='Antigravity Full';
 
  if(wrap){
   var compact=wrap.querySelector('.fleet-compact-account.agy');
@@ -986,7 +984,7 @@ function renderTileAndCard(){
   nmEl.title='Antigravity · '+emailTxt+' · '+planTxt;
   compact.querySelector('.fleet-compact-prof').textContent=profLabel;
   compact.querySelector('.agy-cmodel').textContent=modDisp;
-  compact.querySelector('.agy-ceffort').textContent=effName;
+  compact.querySelector('.agy-ceffort').textContent=effName||'—';
   compact.querySelector('.fleet-compact-warning').textContent=acc.error?'проверить':'';
   var cw5=compact.querySelector('.fleet-compact-window[data-window="session"]');
   cw5.dataset.tone=pctTone(p5);
@@ -1005,7 +1003,7 @@ function renderTileAndCard(){
   pdot.classList.toggle('err',!!acc.error);
   $i('agyModN').textContent=modDisp;
   $i('agyModE').textContent=effName;
-  $i('agyMod').title='Модель Antigravity: '+modDisp+' · '+effName+'. Нажми, чтобы сменить.';
+  $i('agyMod').title='Модель Antigravity: '+modDisp+effortSummary+'. Нажми, чтобы сменить.';
 
   var m5=wrap.querySelector('.fleet-live-meter[data-window="session"]');
   m5.dataset.tone=pctTone(p5);
@@ -1030,21 +1028,18 @@ function renderTileAndCard(){
    fold.appendChild(sec);
    sec.querySelector('[data-agy-gear]').addEventListener('click',function(e){e.stopPropagation();openSettings(e.currentTarget);});
   }
-  var stClass=paused?'paused':rt.running?'active':'';
-  var stText=paused?'Пауза по лимитам':rt.running?'Работает здесь':'Консоль остановлена';
   var cardHtml='<div class="card active'+(paused?' fleet-paused':'')+'">'
    +'<div class="top"><div class="fleet-identity"><div class="fleet-titleline"><strong class="fleet-account-name">Antigravity</strong><span class="tag plan">'+esc(planTxt)+'</span></div><span class="email" title="'+esc(emailTxt)+'">'+esc(emailTxt)+'</span></div></div>'
    +(sub?'<div class="fleet-card-dates"><span class="fleet-card-date '+sub.tone+'"><span class="fleet-card-date-label">Подписка до</span><b>'+esc(sub.text)+'</b></span></div>':'')
-   +'<span class="fleet-card-state '+stClass+'">'+esc(stText)+'</span>'
+   +'<span class="fleet-card-state" hidden></span>'
    +'<div class="row" data-fleet-tone="'+pctTone(p5)+'"><div class="lbl"><span>Сессия 5ч</span><b style="color:'+pctColor(p5)+'">'+pctStr(p5)+'</b><span title="'+esc(r5)+'">'+esc(r5)+'</span></div><div class="bar"><div class="fill" data-t="'+(pctTone(p5)==='bad'?'bad':pctTone(p5)==='warn'?'warn':'ok')+'" style="width:'+(p5==null?0:Math.min(100,p5))+'%"></div></div></div>'
    +'<div class="row" data-fleet-tone="'+pctTone(p7)+'"><div class="lbl"><span>Неделя</span><b style="color:'+pctColor(p7)+'">'+pctStr(p7)+'</b><span title="'+esc(r7)+'">'+esc(r7)+'</span></div><div class="bar"><div class="fill" data-t="'+(pctTone(p7)==='bad'?'bad':pctTone(p7)==='warn'?'warn':'ok')+'" style="width:'+(p7==null?0:Math.min(100,p7))+'%"></div></div></div>'
-   +'<div class="fleet-card-footer"><span class="fleet-card-caption">'+esc(modDisp+' · '+effName+(ctx.context_tokens?' · '+fmtTok(ctx.context_tokens):''))+'</span>'
-   +'<button type="button" class="agy-btn" id="agyCardRef" style="height:28px;padding:0 10px">Обновить</button>'
-   +'<button type="button" class="agy-btn" id="agyCardGear" style="height:28px;padding:0 10px">Настройки</button>'
-   +'</div></div>';
-  $i('agyCards').innerHTML=cardHtml;
-  $i('agyCardRef').onclick=async function(){sToast('🔄 Обновляю Antigravity...');await loadAll(true);sToast('✅ Обновлено');};
-  $i('agyCardGear').onclick=function(e){e.stopPropagation();openSettings(e.currentTarget);};
+   +'</div>';
+  var cards=$i('agyCards');cards.innerHTML=cardHtml;
+  var card=cards.firstElementChild;
+  window.fleetLimitState(card.querySelector('.fleet-card-state'),'agy',acc.error?'Нужна проверка':'');
+  card.append(window.fleetLimitFooter(modDisp+effortSummary+(ctx.context_tokens?' · '+fmtTok(ctx.context_tokens):''),
+   function(){return loadAll(true);},openSettings));
  }
 }
 
@@ -1071,7 +1066,8 @@ async function loadAll(force){
   if(typeof ccpPartStrip==='function')ccpPartStrip();
   if(typeof ccliBadgeRender==='function')ccliBadgeRender();
   if(typeof ccliPartVers==='function')ccliPartVers();
- }catch(e){}
+  return res[0]?.ok!==false;
+ }catch(e){return false;}
 }
 
 var _fitRaf=0,_topSyncRaf=0,_obsInit=false;

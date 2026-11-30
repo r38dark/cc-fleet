@@ -1104,6 +1104,8 @@ def install(ns):
                 except ValueError:
                     n = 60
                 return self._send(200, console(min(max(n, 10), 200)))
+            if parse_qs(u.query).get("refresh") == ["1"]:
+                R.refresh_all(force=True)
             return self._send(200, dict(public(), limits=R.cached()))
 
         def do_POST(self):

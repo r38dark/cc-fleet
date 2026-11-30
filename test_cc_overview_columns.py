@@ -1,6 +1,5 @@
 # время сброса 5ч налезало на подпись «Неделя» — колонка 5ч была уже своего содержимого.
 # Замер делался в браузере (30 ширин от 320 до 2200 px, худшие данные «100%» и «88.88 88:88»); здесь — страж от возврата фиксированной узкой ширины.
-import re
 import unittest
 
 import cc_overview
@@ -11,27 +10,25 @@ SEL = 'html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-wi
 class SessionColumn(unittest.TestCase):
     def test_column_is_never_narrower_than_its_content(self):
         css = cc_overview.CSS
-        fixed = css.index(SEL + '{flex:0 0 var(--cses)}')            # старое правило: жёсткая ширина
-        auto = css.index(SEL + '{flex:0 0 auto;min-width:var(--cses)}')  # новое: по содержимому, --cses только нижняя граница
-        self.assertGreater(auto, fixed, 'новое правило должно идти после старого и перекрывать его')
-        block = css[css.rfind('@media', 0, auto):auto]
-        self.assertIn('min-width:641px', block, 'телефон (до 640 px) не трогаем')
+        rule = SEL + '{flex:0 0 auto;min-width:var(--cses)}'
+        start = css.index(rule)
+        self.assertIn('min-width:641px', css[css.rfind('@media', 0, start):start])
 
     def test_range_does_not_wrap(self):
         self.assertIn(SEL + ' .fleet-compact-range{white-space:nowrap}', cc_overview.CSS)
 
     def test_floor_covers_widest_content_per_range(self):
         css = cc_overview.CSS
-        tail = css[css.index('налезало на подпись'):]
-        self.assertIn('--cses:128px', tail)    # 120 px текста + запас под «100%»
-        self.assertIn('--cses:118px', tail)    # плотные плитки 1260–1579: 112 px + запас
-        self.assertNotIn('--cses:86px', tail)
+        self.assertIn('--cses:128px', css)
+        self.assertIn('--cses:118px', css)
+        self.assertNotIn('--cses:86px', css)
 
-    def test_narrow_two_per_row_drops_week_date_instead_of_overflowing(self):
+    def test_model_and_effort_labels_use_the_same_columns_for_all_providers(self):
+        import cc_agy_ui
         css = cc_overview.CSS
-        tail = css[css.index('налезало на подпись'):]
-        self.assertIn('@media(min-width:1260px) and (max-width:1379px)', tail)
-        self.assertIn('.fleet-compact-window[data-window="week"] .fleet-compact-range', tail)
+        self.assertNotIn('--cmod:', cc_agy_ui.CSS)
+        self.assertNotIn('.fleet-compact-label{display:none}', css)
+        self.assertIn('--ceff:100px', css)
 
 
 class SendIcon(unittest.TestCase):
@@ -79,16 +76,14 @@ class ConsoleActionButtons(unittest.TestCase):
         self.assertIn("k==='codex'?'cxcCompactTip':'compactTitle'", body)    # у Codex свои подсказки, у Claude — свои; пересчёт при каждой смене вкладки
         self.assertIn("k==='codex'?'cxcNewTip':'newSessionTitle'", body)
 
-class SingleClaudeRow(unittest.TestCase):
-    """Второй сервер не подключён (Claude PROD скрыт) — строка Claude на всю ширину, как Codex (правка владельца)."""
-
-    def test_lone_claude_row_spans_the_full_width(self):
+class AccountRows(unittest.TestCase):
+    def test_all_providers_use_a_single_full_width_column(self):
         css = cc_overview.CSS
-        rule = 'html.no-prod:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="claude"]{grid-column:1/-1}'
-        self.assertIn(rule, css)
-        # Codex на всю ширину был и раньше: правило для Claude не должно его менять
-        self.assertIn('.fleet-acc:has(>.fleet-compact-account.codex){grid-column:1/-1}', css)
-        self.assertNotIn('html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="claude"]{grid-column:1/-1}', css)  # без no-prod две строки Claude остаются рядом
+        rules = [line for line in css.splitlines()
+                 if line.startswith('html:root:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{display:grid;')]
+        self.assertEqual(len(rules), 1)
+        self.assertIn('grid-template-columns:minmax(0,1fr)', rules[0])
+        self.assertNotIn('#fleetLiveRows{grid-template-columns:repeat(2', css)
 
 
 class TileWidthTests(unittest.TestCase):

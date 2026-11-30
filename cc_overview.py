@@ -47,13 +47,17 @@ html:root:root #fleetClaude .card.active.fleet-paused,html:root:root #fleetCodex
 .fleet-section .fleet-card-state.paused{background:color-mix(in srgb,var(--fleet-muted) 15%,var(--card));color:var(--txt);font-weight:650;gap:7px}
 .fleet-section .fleet-card-state.paused::before{content:"";display:inline-block;flex:none;width:11px;height:13px;border-radius:1px;background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65% 100%)}
 .fleet-section .fleet-paused .fleet-card-footer .btn-sw:disabled{display:none}
-html:root:root .fleet-section .card:has(.fleet-card-details[open]){z-index:35}
 .fleet-section .card .top{display:flex;align-items:flex-start;gap:8px;flex-wrap:nowrap;padding-right:22px;min-height:38px;margin:0 0 6px}.fleet-identity{min-width:0;flex:1}.fleet-titleline{display:flex;align-items:center;gap:6px;min-width:0}.fleet-account-name{font-size:13px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:0}.fleet-section .card .email{display:block;font-size:10px;font-weight:400;color:var(--fleet-faint);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;max-width:100%}
 html:root:root .fleet-section .tag.plan,html:root:root .fleet-section .tag.free{font-size:9px;font-weight:450;border:1px solid var(--fleet-line);border-radius:4px;padding:1px 5px;color:var(--fleet-muted);background:transparent;text-transform:capitalize;line-height:1.2;letter-spacing:0}.fleet-section .fleet-active-label{display:none}.fleet-section .tag.pin{position:static;transform:none;display:none;box-shadow:none}
 .fleet-card-state{align-self:flex-start;display:inline-flex;gap:5px;align-items:center;font-size:9px;line-height:1.35;font-weight:550;border-radius:4px;color:var(--fleet-muted);background:color-mix(in srgb,var(--card),var(--fleet-line) 50%);padding:2px 5px;margin:5px 0 12px}.fleet-card-state.active{color:var(--fleet-accent);background:var(--fleet-accent-soft)}.fleet-card-state.next{color:var(--fleet-claude);background:var(--fleet-claude-soft)}.fleet-card-state.limited{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,var(--card))}.fleet-card-state.problem{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
 .fleet-section .card>.row{margin:0 0 11px!important;padding:0}.fleet-section .card>.row .lbl{display:grid;grid-template-columns:minmax(0,1fr) auto 112px;align-items:center;gap:7px;margin-bottom:4px;line-height:1.3;font-size:10px;font-weight:400;color:var(--fleet-muted);letter-spacing:0;text-transform:none}
 .fleet-section .card>.row .lbl b{font-size:11px;font-weight:550;color:var(--txt)!important;font-variant-numeric:tabular-nums}.fleet-section .card>.row .lbl>span:last-child{font-size:9px;color:var(--fleet-faint);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fleet-section .card>.row .bar{height:4px!important;border-radius:5px;background:var(--fleet-line);box-shadow:none;margin:0;overflow:hidden}.fleet-section .card>.row .fill{height:100%;border-radius:5px;background:var(--fleet-accent)!important;box-shadow:none}.fleet-section#fleetClaude .card>.row .fill{background:var(--fleet-claude)!important}.fleet-section .card>.row[data-fleet-tone="warn"] .fill{background:var(--warn)!important}.fleet-section .card>.row[data-fleet-tone="bad"] .fill{background:var(--bad)!important}
-.fleet-card-footer .fleet-footer-relogin{margin:0;flex:none;white-space:nowrap}
+.fleet-card-state[hidden]{display:none}
+.fleet-limit-actions{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+.fleet-limit-actions button{margin:0;min-height:28px;padding:4px 10px;color:var(--txt);background:transparent;border:1px solid var(--fleet-line);border-radius:7px;box-shadow:none;font-family:inherit;font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap}
+.fleet-limit-actions button:hover{border-color:var(--fleet-muted)}
+.fleet-account-settings .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:480px){.fleet-limit-actions{margin-left:auto}.fleet-card-caption{flex:1 1 120px}}
 .fleet-card-footer{display:flex;align-items:center;gap:6px;border-top:1px solid var(--fleet-line);padding-top:9px;margin-top:auto;min-height:26px}.fleet-card-caption{font-size:9px;color:var(--fleet-faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fleet-card-footer .btn-sw{font-size:10px!important;font-weight:400;color:var(--fleet-muted)!important;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0 0 0 auto!important;padding:0!important;white-space:nowrap;opacity:1}.fleet-card-footer .btn-sw:not(:disabled)::after{content:" →"}.fleet-card-footer .btn-sw:disabled{color:var(--fleet-faint)!important}
 .fleet-card-dates{display:flex;flex-wrap:wrap;gap:5px 7px;margin:-1px 0 9px;min-width:0}
 .fleet-card-date{display:inline-flex;align-items:baseline;gap:5px;min-width:0;padding:3px 8px;border:1px solid var(--fleet-line);border-radius:6px;font-size:11px;line-height:1.35;color:var(--txt);background:color-mix(in srgb,var(--fleet-muted) 6%,transparent)}
@@ -61,29 +65,28 @@ html:root:root .fleet-section .tag.plan,html:root:root .fleet-section .tag.free{
 .fleet-card-date.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--fleet-line))}.fleet-card-date.warn b{color:var(--warn)}
 .fleet-card-date.urgent{border-color:color-mix(in srgb,var(--bad) 50%,var(--fleet-line));background:color-mix(in srgb,var(--bad) 9%,transparent)}.fleet-card-date.urgent b{color:var(--bad)}
 .fleet-section .card:has(> .fleet-card-dates) .fleet-titleline .chip{display:none}
-.fleet-card-details{position:absolute;top:13px;right:13px;z-index:1}.fleet-card-details summary{display:flex;align-items:center;justify-content:center;list-style:none;cursor:pointer;width:25px;height:24px;color:var(--fleet-faint);font-size:19px;line-height:1;font-weight:650;border-radius:5px}.fleet-card-details summary::-webkit-details-marker{display:none}.fleet-card-details summary:hover,.fleet-card-details[open] summary{background:var(--fleet-line);color:var(--txt)}
-.fleet-card-panel{position:absolute;top:30px;right:0;min-width:270px;width:310px;max-width:calc(100vw - 50px);padding:14px;background:var(--card);color:var(--txt);border:1px solid var(--fleet-line);border-radius:10px;box-shadow:0 18px 45px #0007;z-index:36}.fleet-card-panel-title{font-size:11px;font-weight:600;margin:0 0 12px}.fleet-card-panel .hdrright{display:flex;gap:10px;align-items:center;justify-content:flex-start;margin:0 0 12px}.fleet-card-panel .ring{display:block}.fleet-card-panel .iconrow{display:flex;gap:7px}.fleet-card-panel .iconbtn{color:var(--fleet-muted);border-color:var(--fleet-line);background:transparent}.fleet-card-panel .cxsel{display:flex;flex-wrap:wrap;margin:0 0 12px;gap:8px}.fleet-card-panel .cxsel select{width:100%;flex-basis:100%;min-width:0;max-width:100%;height:35px;background:var(--bg);color:var(--txt);border:1px solid var(--fleet-line);border-radius:6px;font-size:11px;padding:6px 8px}.fleet-card-panel .acts{display:flex;flex-wrap:wrap;gap:8px;margin:0!important;align-items:center}.fleet-card-panel .acts button{font-size:11px;color:var(--mut);border:1px solid var(--fleet-line);border-radius:6px;padding:6px 8px;line-height:1.4;background:transparent;flex:none;max-width:100%;white-space:normal}.fleet-card-panel .acts .btn-del{margin-left:0}.fleet-card-panel .acts .btn-del .dl{display:inline}.fleet-card-panel .cxfast{font-size:11px}.fleet-card-panel .btn-del svg{width:13px;height:13px}
-.fleet-group-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:30px;margin-top:5px;font-size:10px;color:var(--fleet-muted)}.fleet-group-footer #optWrap,.fleet-group-footer .switchrow{display:inline-flex;align-items:center;gap:7px;margin:0 0 0 auto;font-size:10px;color:var(--fleet-muted);white-space:nowrap}.fleet-group-footer input[type="checkbox"]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:25px;height:14px;min-height:0;border:0;border-radius:8px;background:var(--fleet-faint);margin:0;cursor:pointer;vertical-align:middle}.fleet-group-footer input[type="checkbox"]::after{content:"";position:absolute;width:10px;height:10px;left:2px;top:2px;border-radius:50%;background:#fff;transition:transform .15s}.fleet-group-footer input[type="checkbox"]:checked{background:var(--fleet-accent)}.fleet-group-footer input[type="checkbox"]:checked::after{transform:translateX(11px)}.fleet-group-footer input[type="checkbox"]:focus-visible{outline:2px solid var(--fleet-accent);outline-offset:3px}
-.fleet-rotation-state{font-size:10px;color:var(--fleet-muted);padding:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;line-height:1.55;min-width:0}.fleet-rotation-state .err{font-size:10px;margin:0}.fleet-group-note{font-size:10px;color:var(--fleet-muted);line-height:1.5}.fleet-codex #cxAccW{border:0;margin:0}.fleet-codex #cxAccW>.cxacch,.fleet-codex .cxhead{display:none!important}.fleet-codex #cxAccW>#cx{display:block!important}.fleet-codex #cx{margin:0}
-.fleet-design-note{display:flex;align-items:center;gap:10px;margin-top:22px;padding-top:14px;border-top:1px solid var(--fleet-line);color:var(--fleet-faint);font-size:10px;line-height:1.6}.fleet-design-note p{margin:0}.fleet-design-note>span{font-size:14px}
+
+.fleet-account-settings .hdrright{display:flex;gap:10px;align-items:center;justify-content:flex-start;margin:0 0 12px}.fleet-account-settings .ring{display:block}.fleet-account-settings .iconrow{display:flex;gap:7px}.fleet-account-settings .iconbtn{color:var(--fleet-muted);border-color:var(--fleet-line);background:transparent}.fleet-account-settings .cxsel{display:flex;flex-wrap:wrap;margin:0 0 12px;gap:8px}.fleet-account-settings .cxsel select{width:100%;flex-basis:100%;min-width:0;max-width:100%;height:35px;background:var(--bg);color:var(--txt);border:1px solid var(--fleet-line);border-radius:6px;font-size:11px;padding:6px 8px}.fleet-account-settings .acts{display:flex;flex-wrap:wrap;gap:8px;margin:0!important;align-items:center}.fleet-account-settings .acts button{font-size:11px;color:var(--mut);border:1px solid var(--fleet-line);border-radius:6px;padding:6px 8px;line-height:1.4;background:transparent;flex:none;max-width:100%;white-space:normal}.fleet-account-settings .acts .btn-del{margin-left:0}.fleet-account-settings .acts .btn-del .dl{display:inline}.fleet-account-settings .cxfast{font-size:11px}.fleet-account-settings .btn-del svg{width:13px;height:13px}
+
+.fleet-codex #cxAccW{border:0;margin:0}.fleet-codex #cxAccW>.cxacch,.fleet-codex .cxhead{display:none!important}.fleet-codex #cxAccW>#cx{display:block!important}.fleet-codex #cx{margin:0}
+
 .fleet-profile-search{display:block;width:calc(100% - 32px);margin:16px 16px 2px;padding:10px 12px;border:1px solid var(--fleet-line);border-radius:8px;color:var(--txt);background:var(--bg);font-size:13px}.fleet-profile-note{font-size:11px;line-height:1.5;color:var(--mut);padding:0 16px;margin:10px 0 4px}html:root:root .cxpop.cxmenu{width:min(480px,calc(100vw - 20px))}.cxmenu .cxpbody{padding:10px 16px 18px}.cxmenu .cxprof{padding:13px 10px 13px 15px}.cxmenu .cxpnm{font-size:14px}.cxmenu .cxprof .cxps{font-size:12px;line-height:1.5;-webkit-line-clamp:3}.cxmenu .cxprof .cxpf{display:flex;margin-top:7px}.cxmenu .cxpinfo{font-size:12px;line-height:1.6}.cxmenu .cxw{font-size:10px}
 .fleet-cx-options label{font-size:12px;margin-right:12px;display:inline-flex;gap:6px;align-items:center}.fleet-cx-options input{width:60px;padding:5px;color:var(--txt);background:var(--card);border:1px solid var(--fleet-line);border-radius:6px}.fleet-cx-options button{font-size:11px;padding:7px 10px}
 html:not(.conly) #verTag{position:static;margin:25px 0 0;text-align:right;font-size:10px;color:var(--fleet-faint)}html.conly #fleetAccounts,html.conly .fleet-profilebar,html.conly .toolrow{display:none!important}html.conly .fleet-composer,html.conly .fleet-console-toolbar{flex:none}html.conly #termBox{min-height:0!important;flex:1!important;padding-top:16px!important}html.conly .termwrap{display:flex;flex-direction:column}
 .fleet-preview{display:flex;align-items:center;gap:8px;background:var(--card);color:var(--fleet-muted);font-size:10px;padding:9px 12px;border:1px solid var(--fleet-line);border-radius:7px;margin-bottom:20px;line-height:1.5}.fleet-preview::before{content:"";width:6px;height:6px;border-radius:50%;background:#ecc277;flex:none}
-@media(max-width:1150px){html:root:root:not(.conly) body{padding:20px 25px}.hdr{gap:14px!important}.hdr .cxlim{display:none}.hdr #gear::after{display:none}.hdr #gear{padding:7px!important}.fleet-section .card>.row .lbl{grid-template-columns:minmax(0,1fr) auto 96px}.fleet-model-label{font-size:9px}.fleet-group-footer{align-items:flex-start}.fleet-rotation-state{max-width:65%}}
+@media(max-width:1150px){html:root:root:not(.conly) body{padding:20px 25px}.hdr{gap:14px!important}.hdr .cxlim{display:none}.hdr #gear::after{display:none}.hdr #gear{padding:7px!important}.fleet-section .card>.row .lbl{grid-template-columns:minmax(0,1fr) auto 96px}.fleet-model-label{font-size:9px}}
 @media(max-width:900px){html:not(.conly) #cards,html:not(.conly) #cxcards{grid-template-columns:repeat(2,minmax(0,1fr))}.hdr .cxmodbtn{max-width:165px}.hdr .hdrl{min-width:145px!important}html:not(.conly) .hdrctl{gap:7px!important}.fleet-profilebar .cxgrp{max-width:100%}.fleet-section .card>.row .lbl{grid-template-columns:minmax(0,1fr) auto 102px}}
 @media(max-width:640px){html:root:root:not(.conly) body{padding:17px 12px 24px}html:root:root:not(.conly) .hdr{flex-wrap:wrap;gap:12px;margin-bottom:16px}html:not(.conly) #h1{font-size:20px;gap:8px}.fleet-brand{width:33px;height:33px;font-size:19px;border-radius:9px}.fleet-brand-sub{font-size:7px;letter-spacing:.08em}.hdr .hdrl{flex:1;min-width:0!important}.hdr .hdrctl{flex-basis:100%!important;justify-content:flex-start!important;max-width:100%;gap:6px!important}.hdr .hdrbtns{margin-left:auto}.hdr .cxgrp{flex:1 1 auto!important;min-width:0!important;max-width:100%}.hdr .cxbtnname{max-width:160px!important}.hdr .cxmodbtn{max-width:150px}.hdr #termDot{margin-left:auto}.fleet-profilebar .cxbtn{max-width:100%}.fleet-console-toolbar{padding:0 12px;min-height:45px;gap:8px;flex-wrap:wrap}html:root:root .fleet-console-toolbar #cTabs{gap:11px;min-height:45px}.fleet-console-toolbar .ctab{font-size:11px!important}.fleet-console-toolbar .iconbtn{width:24px;height:24px}.fleet-console-toolbar .ctacts{gap:3px!important;margin-left:0!important}.fleet-console-toolbar .tzoom{gap:2px!important}.fleet-console-toolbar .tzval{font-size:10px}
-html:not(.conly) #termBox{height:414px!important;min-height:324px!important;padding:20px 15px 12px;font-size:calc(11px * var(--tz,1))}.fleet-composer{padding:10px 12px;gap:9px}.fleet-composer textarea{font-size:11px}.fleet-composer .fleet-key{font-size:9px!important}.fleet-model-label{font-size:9px;flex-basis:100%;margin:0 0 5px}.toolrow{flex-wrap:wrap}.toolrow #mrow button{font-size:10px}.fleet-accounts-intro{margin:0 3px 16px}.fleet-accounts-intro h2{font-size:19px}.fleet-eyebrow{font-size:8px}#fleetAccounts{margin-top:23px}.fleet-section+.fleet-section{margin-top:23px}.fleet-section-head{gap:7px;margin:0 3px 11px}.fleet-section-head h2{font-size:13px;gap:7px}.fleet-count{font-size:9px}.fleet-section-head #addAcct,.fleet-section-head .fleet-add-codex{font-size:10px;padding:5px 7px}html:not(.conly) #cards,html:not(.conly) #cxcards{grid-template-columns:1fr}.fleet-section .card>.row .lbl{grid-template-columns:minmax(0,1fr) auto 112px}.fleet-section .card{padding:14px 15px!important;min-height:198px!important}.fleet-group-footer{flex-wrap:wrap;gap:4px;margin:6px 3px 0}.fleet-group-footer #optWrap,.fleet-group-footer .switchrow{font-size:10px;min-height:26px}.fleet-group-note{max-width:65%;font-size:9px}.fleet-rotation-state{font-size:9px;max-width:100%;flex-basis:100%}.fleet-design-note{margin:19px 3px 0;align-items:flex-start;font-size:10px}.fleet-card-panel{width:285px}.fleet-card-panel .acts button{font-size:11px;min-height:34px}.fleet-preview{font-size:9px;margin-bottom:16px}.cxmenu .cxprof .cxpf{display:flex}}
-@media(prefers-reduced-motion:reduce){.fleet-group-footer input[type="checkbox"]::after{transition:none}}
+html:not(.conly) #termBox{height:414px!important;min-height:324px!important;padding:20px 15px 12px;font-size:calc(11px * var(--tz,1))}.fleet-composer{padding:10px 12px;gap:9px}.fleet-composer textarea{font-size:11px}.fleet-composer .fleet-key{font-size:9px!important}.fleet-model-label{font-size:9px;flex-basis:100%;margin:0 0 5px}.toolrow{flex-wrap:wrap}.toolrow #mrow button{font-size:10px}.fleet-accounts-intro{margin:0 3px 16px}.fleet-accounts-intro h2{font-size:19px}.fleet-eyebrow{font-size:8px}#fleetAccounts{margin-top:23px}.fleet-section+.fleet-section{margin-top:23px}.fleet-section-head{gap:7px;margin:0 3px 11px}.fleet-section-head h2{font-size:13px;gap:7px}.fleet-count{font-size:9px}.fleet-section-head #addAcct,.fleet-section-head .fleet-add-codex{font-size:10px;padding:5px 7px}html:not(.conly) #cards,html:not(.conly) #cxcards{grid-template-columns:1fr}.fleet-section .card>.row .lbl{grid-template-columns:minmax(0,1fr) auto 112px}.fleet-section .card{padding:14px 15px!important;min-height:198px!important}.fleet-account-settings .acts button{font-size:11px;min-height:34px}.fleet-preview{font-size:9px;margin-bottom:16px}.cxmenu .cxprof .cxpf{display:flex}}
 
 html:root:root .fleet-console-toolbar #cTabs .ctab.on{color:#ecf1f6!important}
 #fleetClaude .card>.row[data-fleet-tone="warn"] .fill,#fleetCodex .card>.row[data-fleet-tone="warn"] .fill{background:var(--warn)!important}
 #fleetClaude .card>.row[data-fleet-tone="bad"] .fill,#fleetCodex .card>.row[data-fleet-tone="bad"] .fill{background:var(--bad)!important}
-.fleet-group-footer #optLbl,.fleet-group-footer .switchrow{font-size:0!important}
-.fleet-group-footer .switchrow::after{content:"Автовыбор";font-size:10px}
+
+
 
 .fleet-console-toolbar .iconbtn{color:#8799ae!important;border-color:#2a3542!important;box-shadow:none!important}
-.fleet-card-panel.fleet-menu-above{top:auto;bottom:30px}
+
 
 /* Выбранный Обзор: полная ширина и более крупные элементы выбора аккаунтов. */
 html:root:root:not(.conly) body{width:100%;max-width:none;box-sizing:border-box;margin:0;padding-left:clamp(18px,1.5vw,32px);padding-right:clamp(18px,1.5vw,32px)}
@@ -104,17 +107,17 @@ html:root:root .fleet-section .tag.plan,html:root:root .fleet-section .tag.free{
 .fleet-section-head{gap:12px;margin-bottom:13px}
 .fleet-section-head h2{font-size:17px}.fleet-count{font-size:12px}
 .fleet-section-head #addAcct,.fleet-section-head .fleet-add-codex{font-size:13px;min-height:34px;height:auto;padding:7px 10px}
-.fleet-group-footer,.fleet-group-note,.fleet-rotation-state{font-size:12px;line-height:1.5}
-.fleet-group-footer .switchrow::after{font-size:12px}
-.fleet-card-details{top:15px;right:15px}
-.fleet-card-details summary{width:30px;height:30px;font-size:23px}
-.fleet-card-panel{width:360px;min-width:270px;max-width:calc(100vw - 42px);padding:16px}
-.fleet-card-panel-title{font-size:14px;line-height:1.45;margin-bottom:12px}
-.fleet-card-panel .cxsel select{font-size:14px;min-height:40px;height:auto;padding:8px 10px}
-.fleet-card-panel .cxfast{font-size:14px;min-height:32px;gap:7px}
-.fleet-card-panel .acts button{font-size:13px;min-height:36px;padding:7px 9px;line-height:1.45}
-.fleet-card-panel .iconbtn{width:34px;height:34px}
-.fleet-card-panel.fleet-menu-above{bottom:36px}
+
+
+
+
+
+
+.fleet-account-settings .cxsel select{font-size:14px;min-height:40px;height:auto;padding:8px 10px}
+.fleet-account-settings .cxfast{font-size:14px;min-height:32px;gap:7px}
+.fleet-account-settings .acts button{font-size:13px;min-height:36px;padding:7px 9px;line-height:1.45}
+.fleet-account-settings .iconbtn{width:34px;height:34px}
+
 html:root:root .hdr .cxbtnname{font-size:14px;max-width:190px}
 html:root:root .hdr .cxmodn{font-size:14px;max-width:180px}
 html:root:root .hdr .cxmode{font-size:12px}
@@ -132,12 +135,12 @@ html:root:root .hdr .cxmode{font-size:12px}
  .fleet-section .card .top{padding-right:25px}.fleet-section .card .email{font-size:14px}
  .fleet-section .card>.row .lbl{grid-template-columns:minmax(0,1fr) auto;gap:3px 9px;font-size:13px}
  .fleet-section .card>.row .lbl>span:last-child{grid-column:1/-1;white-space:normal;text-align:left;overflow:visible;text-overflow:clip;font-size:12px}
- .fleet-card-panel{width:330px;max-width:calc(100vw - 48px);min-width:250px;padding:14px}
- .fleet-card-panel .cxsel select{font-size:16px;min-height:44px}
- .fleet-card-panel .acts button{font-size:13px;min-height:42px}
+
+ .fleet-account-settings .cxsel select{font-size:16px;min-height:44px}
+ .fleet-account-settings .acts button{font-size:13px;min-height:42px}
  .fleet-card-footer .btn-sw{font-size:13px!important;min-height:36px;max-width:100%;white-space:normal;text-align:right}
- .fleet-group-footer{gap:7px}.fleet-group-note{font-size:12px;max-width:100%}.fleet-rotation-state{font-size:12px;max-width:100%}
- .fleet-card-details summary{width:34px;height:34px}.hdr .cxbtnname{font-size:13px!important;max-width:160px!important}.hdr .cxmodn{font-size:13px!important}
+
+ .hdr .cxbtnname{font-size:13px!important;max-width:160px!important}.hdr .cxmodn{font-size:13px!important}
 }
 
 /* Состояние паузы: короткая строка с таймером, подробности — по раскрытию. */
@@ -513,7 +516,7 @@ html:root:root #cxMenu[data-engine="claude"]{--fleet-accent:var(--fleet-claude);
 .fleet-compact-name{grid-column:1;color:var(--live-accent);font-weight:600;font-size:13px;min-width:60px;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .fleet-compact-window[data-window="session"]{grid-column:4}.fleet-compact-window[data-window="week"]{grid-column:5}
 .fleet-compact-model,.fleet-compact-effort{display:inline-flex;align-items:center;gap:6px;min-width:0}.fleet-compact-model{grid-column:2}.fleet-compact-effort{grid-column:3}.fleet-compact-model b,.fleet-compact-effort b{font-size:12px;font-weight:600;color:var(--txt);padding:2px 5px;border-radius:4px;background:color-mix(in srgb,var(--live-accent) 12%,transparent)}
-.fleet-compact-warning{grid-column:6;color:var(--warn);font-size:10px}.fleet-compact-warning:empty{display:none}
+.fleet-compact-warning{grid-column:6;order:1;color:var(--warn);font-size:10px}.fleet-compact-warning:empty{display:none}
 .fleet-compact-window{display:inline-flex;align-items:center;gap:6px;flex:none}
 .fleet-compact-label{color:var(--fleet-muted);font-size:11px}
 .fleet-compact-used{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--txt);padding:2px 5px;border-radius:4px;background:color-mix(in srgb,var(--live-accent) 12%,transparent)}
@@ -538,7 +541,7 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc+.fleet-acc>.fleet-
 html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{cursor:pointer;min-height:40px;box-sizing:border-box;border-radius:6px}
 html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account:hover .fleet-acc-chev{color:var(--txt)}
 html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account:focus-visible{outline:2px solid var(--live-accent);outline-offset:-2px}
-.fleet-acc-chev{grid-column:7;grid-row:1;justify-self:end;color:var(--fleet-muted);font-size:14px;line-height:1;padding:0 2px}
+.fleet-acc-chev{grid-column:7;order:2;grid-row:1;justify-self:end;color:var(--fleet-muted);font-size:14px;line-height:1;padding:0 2px}
 .fleet-compact-name::before{content:"";display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--live-accent);margin-right:7px;vertical-align:2px}
 .fleet-acc.open .fleet-live-identity{cursor:pointer}
 .fleet-acc.open .fleet-live-name::after{content:"⌃";display:inline-block;margin-left:7px;color:var(--fleet-muted);font-weight:400;font-size:12px;vertical-align:-2px}
@@ -754,20 +757,11 @@ html:root:root #fleetActiveAccounts .mirror-profile-footer .fleet-live-meter[dat
  html:root:root #fleetActiveAccounts .mirror-profile-button .cxbtnname{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 }
 
-/* ===== Активные аккаунты: полоса =====
-   Ячейки в ряд, у каждой: статус и имя | Модель, Effort, 5ч, Неделя, дата сброса, стрелка. Рамка активного лежит на границе своей ячейки:
-   без внешней тени и отрицательных отступов, поэтому ничего не перекрывает. Две ячейки в ряд — от 1260 px (см. ниже), уже — по одной. */
+/* ===== Активные аккаунты: общие колонки для свёрнутых строк ===== */
 #fleetActiveAccounts{--cal:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='12' height='11' rx='2'/%3E%3Cpath d='M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4'/%3E%3C/svg%3E")}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc{display:block;min-width:0}
-html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open{grid-column:1/-1}
-/* в одну строку идут только аккаунты Claude (Claude DEV и PROD); Codex — на всю ширину */
-html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc:has(>.fleet-compact-account.codex){grid-column:1/-1}
-/* второй сервер не подключён (Claude PROD скрыт) — строка Claude одна и занимает всю ширину; появится второй — обе встанут рядом */
-html.no-prod:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="claude"]{grid-column:1/-1}
-/* основной Claude (DEV) отключён: его ячейка не занимает место, PROD встаёт на всю ширину */
 html.no-dev:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="claude"]{display:none}
-html.no-dev:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="prod"]{grid-column:1/-1}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc>.fleet-live-account{margin:0}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc+.fleet-acc>.fleet-compact-account{border-top:1px solid var(--fleet-line)}
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{box-sizing:border-box;min-height:42px;padding:0 14px;border:1px solid var(--fleet-line);border-radius:8px;background:rgba(8,10,14,.35);box-shadow:none}
@@ -806,9 +800,6 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-n
 html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-name::after{position:absolute;right:17px;top:19px;width:7px;height:7px;margin:0;vertical-align:baseline}
 @media(min-width:1260px) and (max-width:1579px){html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-name::after{right:14px}}
 @media(max-width:900px){html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-name::after{right:21px;top:20.5px}}
-/* Две ячейки (Claude DEV и PROD) в одной строке, пока хватает места (референс владельца: обе ячейки при ширине окна ~1280). Ширина ячейки = (окно − 62) / 2.
-   от 1580 px — как есть; 1260–1579 px — плотнее (меньше зазоры и шрифт); 1260–1379 px — ещё и без подписей «Модель:» и «Effort:»; уже — по одной в строке. */
-@media(min-width:1260px){html:root:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1260px) and (max-width:1579px){
   html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{padding:0 11px;gap:0 9px}
   html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-name{padding-right:10px;font-size:12.5px}
@@ -822,13 +813,6 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-n
   html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-range{font-size:11.5px}
   html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="week"] .fleet-compact-range{margin-left:8px;gap:5px}
 }
-@media(min-width:1260px) and (max-width:1379px){
-  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account .fleet-compact-model .fleet-compact-label,
-  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account .fleet-compact-effort .fleet-compact-label{display:none}
-  /* есть пометка «проверить»/«устарело» — места на дату сброса не хватает, она остаётся в раскрытой плитке */
-  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account:has(.fleet-compact-warning:not(:empty)) .fleet-compact-window[data-window="week"] .fleet-compact-range{display:none}
-}
-
 /* какой профиль выбран — мелкой строкой под именем в свёрнутой строке аккаунта */
 .fleet-compact-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;grid-column:1}
 .fleet-compact-prof{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:13px;font-size:11px;line-height:13px;font-weight:500;color:var(--fleet-muted)}
@@ -843,28 +827,16 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-n
  .fleet-compact-prof::before{content:"Профиль: "}
 }
 
-/* колонки свёрнутых строк одной ширины у всех аккаунтов: разделитель после имени и колонки Модель / Effort / 5ч стоят ровно, длинная подпись обрезается многоточием.
-   Ширины — по самым длинным значениям (имя + «пауза», GPT-6.1-Sol), три диапазона плотности как у ячеек выше. */
-#fleetActiveAccounts.fleet-acc-mode{--cid:172px;--cmod:130px;--ceff:80px;--cses:112px}
-@media(min-width:1380px) and (max-width:1579px){
- #fleetActiveAccounts.fleet-acc-mode{--cid:160px;--cmod:120px;--ceff:74px;--cses:92px}
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{column-gap:7px}
+/* Общая ширина оставляет место для подписей и полных значений effort. */
+#fleetActiveAccounts.fleet-acc-mode{--cid:172px;--cmod:172px;--ceff:105px;--cses:128px}
+@media(min-width:901px) and (max-width:1579px){
+ #fleetActiveAccounts.fleet-acc-mode{--cid:160px;--cmod:160px;--ceff:100px;--cses:118px}
+ html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account{column-gap:9px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-id{padding-right:10px}
 }
-/* у Codex сброс 5ч бывает завтра («08.11 00:28»), строка у него на всю ширину, колонке даём место */
-html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.codex{--cses:128px}
-@media(min-width:1260px) and (max-width:1379px){#fleetActiveAccounts.fleet-acc-mode{--cid:156px;--cmod:76px;--ceff:42px;--cses:86px}}
-/* DEV и PROD делят строку пополам; после % окна 5ч стоит время сброса, поэтому подписи колонок убираем и здесь */
-@media(min-width:1380px) and (max-width:1899px){
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.claude .fleet-compact-model .fleet-compact-label,
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.claude .fleet-compact-effort .fleet-compact-label,
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.prod .fleet-compact-model .fleet-compact-label,
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.prod .fleet-compact-effort .fleet-compact-label{display:none}
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.claude,
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.prod{--cmod:80px;--ceff:42px}
-}
-@media(min-width:1380px) and (max-width:1499px){
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account:has(.fleet-compact-warning:not(:empty)) .fleet-compact-window[data-window="week"] .fleet-compact-range{display:none}
+@media(min-width:901px) and (max-width:1019px){
+ #fleetActiveAccounts.fleet-acc-mode{--cid:140px;--cmod:148px}
+ html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-warning{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
 }
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-model b,
 html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort b{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -875,32 +847,19 @@ html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort{ov
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="model"]{flex:0 0 var(--cmod)}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort,
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="effort"]{flex:0 0 var(--ceff)}
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="session"]{flex:0 0 var(--cses)}
 }
 @media(max-width:900px){
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-model,
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="model"]{flex:0 0 138px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-effort,
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="effort"]{flex:0 0 90px}
+ html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="effort"]{flex:0 0 104px}
 }
-@media(min-width:641px) and (max-width:900px){
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="session"]{flex:0 0 54px}
-}
-
-/* время сброса окна 5ч («08.11 00:29») налезало на подпись «Неделя»: колонка 5ч была уже своего содержимого (112/92/86/54 px при 120 px текста).
-   Теперь колонка не уже содержимого (min-width = запас под «100%» и самое широкое время), остальное сдвигается вправо. Телефон (до 640 px) не затронут. */
+/* Время сброса окна 5 ч может включать дату. Ширина колонки растёт вместе с содержимым. */
 @media(min-width:641px){
- #fleetActiveAccounts.fleet-acc-mode{--cses:128px}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="session"]{flex:0 0 auto;min-width:var(--cses)}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-window[data-window="session"] .fleet-compact-range{white-space:nowrap}
 }
-@media(min-width:1260px) and (max-width:1579px){#fleetActiveAccounts.fleet-acc-mode{--cses:118px}}
 @media(min-width:641px) and (max-width:900px){#fleetActiveAccounts.fleet-acc-mode{--cses:0px}}
-/* две плитки в ряд при 1260–1379 px: дата сброса недели остаётся в раскрытой плитке, иначе плитка не помещается */
-@media(min-width:1260px) and (max-width:1379px){
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.claude .fleet-compact-window[data-window="week"] .fleet-compact-range,
- html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-account.prod .fleet-compact-window[data-window="week"] .fleet-compact-range{display:none}
-}
 
 /* единое окно «Точно? Отмена / Да» для кнопок быстрого доступа (window.fleetAsk) */
 .fleet-ask{z-index:100000}.fleet-ask[hidden]{display:none}  /* выше окон плиток агентов (z-index 99999): раньше подтверждение пряталось под ними */
@@ -984,8 +943,7 @@ JS = r'''
  claude.append(ch,document.getElementById('cards'));accountArea.append(claude);
  const codex=el('section','fleet-section fleet-codex');codex.id='fleetCodex';
  const xh=el('div','fleet-section-head');xh.innerHTML='<h2><span class="fleet-provider codex">›_</span>Codex / ChatGPT</h2>';
- const rotation=el('div','fleet-rotation-state');rotation.id='fleetRotation';
- codex.append(xh,document.getElementById('cxAccW'),rotation);accountArea.append(codex);
+ codex.append(xh,document.getElementById('cxAccW'));accountArea.append(codex);
  const models=document.querySelector('.toolrow');models.prepend(el('span','fleet-model-label','Claude: модель и уровень рассуждений'));term.after(models);
  const profilebar=el('div','fleet-profilebar');profilebar.innerHTML='<span class="fleet-profilelabel">Профиль, модель и настройки Codex</span>';
  profilebar.append(document.getElementById('cxGrp'));term.before(profilebar);
@@ -1035,8 +993,15 @@ JS = r'''
    const k={ArrowUp:'up',ArrowDown:'down',Enter:'enter',Escape:'escape'}[e.key];if(!k)return;
    const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
    e.preventDefault();if(!e.repeat)sendConsoleKey(k)});})();
- function renderRotation(d){rotationData=d;if(!document.querySelector('.fleet-cx-options:focus-within')){document.getElementById('fleetCxThreshold').value=d.threshold||90;document.getElementById('fleetCxCap').value=d.weekly_cap||99;}rotation.replaceChildren();const text=el('span','',d.message||'Проверка лимитов');rotation.append(text);if(d.next_label)rotation.append(el('span','','Следующий: '+d.next_label));if(d.last_error)rotation.append(el('span','err',d.last_error));
-  document.querySelectorAll('#cxcards .card').forEach((c,i)=>{const a=typeof cxData!=='undefined'&&cxData.accounts&&cxData.accounts[i];c.classList.toggle('fleet-active',!!a&&a.slot===d.active);if(!a)return;const top=c.querySelector('.top .email');if(top&&a.slot!==d.active)top.querySelector('.fleet-active-label')?.remove();if(top&&a.slot===d.active&&!top.querySelector('.fleet-active-label'))top.append(el('span','fleet-active-label','Выбран'));});
+ function renderRotation(d){
+  rotationData=d;
+  if(!document.querySelector('.fleet-cx-options:focus-within')){
+   document.getElementById('fleetCxThreshold').value=d.threshold||90;
+   document.getElementById('fleetCxCap').value=d.weekly_cap||99;
+  }
+  document.querySelectorAll('#cxcards .card').forEach((card,i)=>{
+   card.classList.toggle('fleet-active',!!d.active&&cxData?.accounts?.[i]?.slot===d.active);
+  });
   refreshVisuals();
  }
  let refreshing=false;async function loadRotation(){if(refreshing)return;refreshing=true;try{const r=await fetch(API+'chatgpt/limits',{headers:{'X-CC-Token':TOKEN}});if(r.ok)renderRotation(await r.json())}catch(e){}finally{refreshing=false}}
@@ -1046,7 +1011,6 @@ JS = r'''
  document.getElementById('cxAccW').classList.add('open');
   // Только оформление: переносим существующие узлы, не заменяя обработчики действий.
  document.body.classList.add('fleet-reference','fleet-wide');
- const openAccountMenus=new Map();
  const brand=document.getElementById('h1');
  brand.innerHTML='<img class="fleet-brand" src="__FLEET_BRAND_ICON__" width="40" height="40" alt="" aria-hidden="true" draggable="false"><span><span class="fleet-brand-name">cc<span class="fleet-brand-word">fleet</span></span><small class="fleet-brand-sub">БАЛАНСЕР АККАУНТОВ</small></span>';
  brand.querySelector('.fleet-brand-name').append(document.getElementById('termDot'));
@@ -1118,13 +1082,36 @@ JS = r'''
  send.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>';send.title='Отправить в выбранную консоль · Enter';send.setAttribute('aria-label','Отправить в выбранную консоль');
  input.title='Enter — отправить · Shift+Enter — новая строка';
  const accFold=el('details','fleet-accounts-fold');accFold.id='fleetAccountsFold';
- const intro=el('summary','fleet-accounts-intro');intro.innerHTML='<span class="fleet-accounts-title"><span class="fleet-eyebrow">УПРАВЛЕНИЕ АККАУНТАМИ</span><span class="fleet-accounts-heading">Лимиты и переключения</span></span><span class="fleet-accounts-chevron" aria-hidden="true"></span>';
+ const intro=el('summary','fleet-accounts-intro');intro.innerHTML='<span class="fleet-accounts-title"><span class="fleet-eyebrow">УПРАВЛЕНИЕ АККАУНТАМИ</span><span class="fleet-accounts-heading">Аккаунты и лимиты</span></span><span class="fleet-accounts-chevron" aria-hidden="true"></span>';
  accFold.append(intro,claude,codex);accountArea.append(accFold);
  try{accFold.open=localStorage.getItem('cc_accounts_open')==='1'}catch(e){}
  accFold.addEventListener('toggle',()=>{try{localStorage.setItem('cc_accounts_open',accFold.open?'1':'0')}catch(e){}});
- const claudeFoot=el('div','fleet-group-footer'),claudeNote=el('span','fleet-group-note');claudeFoot.append(claudeNote);claude.append(claudeFoot);
- const codexFoot=el('div','fleet-group-footer');codexFoot.append(rotation);codex.append(codexFoot);
- const noteFooter=el('div','fleet-design-note');noteFooter.innerHTML='<span aria-hidden="true">ⓘ</span><p>Проценты показывают использованный лимит. Плановая смена аккаунта — между ответами.</p>';accFold.append(noteFooter);
+ // Общие состояния и действия карточек лимитов для локальных и удалённых провайдеров.
+ window.fleetLimitState=function(node,engine,issue){
+  const paused=!!limxState(engine),text=paused?'Пауза по лимитам':issue||'';
+  const style='fleet-card-state'+(paused?' paused':text?' problem':'');
+  if(node.className!==style)node.className=style;
+  if(node.dataset.limitEngine!==engine)node.dataset.limitEngine=engine;
+  if(node.dataset.limitIssue!==(issue||''))node.dataset.limitIssue=issue||'';
+  if(node.textContent!==text)node.textContent=text;
+  node.hidden=!text;
+  node.closest('.card')?.classList.toggle('fleet-paused',paused);
+ };
+ window.fleetLimitFooter=function(caption,refresh,settings){
+  const footer=el('div','fleet-card-footer'),actions=el('div','fleet-limit-actions');
+  const update=el('button','','Обновить'),config=el('button','','Настройки');
+  update.type=config.type='button';
+  update.dataset.limitAction='refresh';config.dataset.limitAction='settings';config.setAttribute('aria-haspopup','dialog');
+  update.onclick=async()=>{
+   update.disabled=true;
+   try{const ok=await refresh();if(ok===false)throw new Error();if(ok)toast('Лимиты обновлены');}
+   catch(e){toast('Не удалось обновить лимиты');}
+   finally{update.disabled=false;}
+  };
+  config.onclick=event=>{event.stopPropagation();settings(config);};
+  actions.append(update,config);footer.append(el('span','fleet-card-caption',caption),actions);
+  return footer;
+ };
  for(const head of [ch,xh]){const count=el('span','fleet-count');head.querySelector('h2').after(count)}
  function countText(n){const k=n%100,m=n%10;return n+' '+(k>=11&&k<=14?'аккаунтов':m===1?'аккаунт':m>=2&&m<=4?'аккаунта':'аккаунтов')}
  function putText(node,value){if(node.textContent!==value)node.textContent=value}
@@ -1167,7 +1154,7 @@ JS = r'''
   if(box.dataset.sig!==sig){box.dataset.sig=sig;box.replaceChildren(...items)}
  }
  function decorateCard(card,a,slot,engine){
-  const key=engine+':'+slot;const isActive=card.classList.contains(engine==='codex'?'fleet-active':'active');
+  const key=engine+':'+slot;
   if(!card.dataset.fleetReference){
    card.dataset.fleetReference=key;
    const top=card.querySelector(':scope > .top'),email=top?.querySelector('.email');if(!top||!email)return;
@@ -1177,13 +1164,12 @@ JS = r'''
    email.replaceChildren(document.createTextNode(a.email||slot));email.title=a.email||slot;
    identity.append(title,email);top.prepend(identity);
    const badge=el('span','fleet-card-state');top.after(badge);
-   const details=el('details','fleet-card-details'),summary=el('summary','','⋯');summary.title='Все действия и настройки аккаунта';summary.setAttribute('aria-label','Все действия и настройки аккаунта '+(a.label||slot));
-   const panel=el('div','fleet-card-panel');panel.append(el('div','fleet-card-panel-title','Действия и настройки аккаунта'));
-   const right=top.querySelector('.hdrright');if(right)panel.append(right);
-   const selection=card.querySelector(':scope > .cxsel');if(selection)panel.append(selection);
-   const acts=card.querySelector(':scope > .acts'),primary=acts?.querySelector('.btn-sw');
-   const bottom=el('div','fleet-card-footer');bottom.append(el('span','fleet-card-caption'));if(primary)bottom.append(primary);if(acts)panel.append(acts);
-   details.append(summary,panel);details.open=!!openAccountMenus.get(key);details.addEventListener('toggle',()=>{openAccountMenus.set(key,details.open);if(details.open){panel.classList.remove('fleet-menu-above');const r=summary.getBoundingClientRect(),h=panel.getBoundingClientRect().height;panel.classList.toggle('fleet-menu-above',r.bottom+h>innerHeight-12&&r.top>h+12)}});card.append(bottom,details);
+   const accountTools=el('div','fleet-account-tools');accountTools.hidden=true;
+   const selection=card.querySelector(':scope > .cxsel'),acts=card.querySelector(':scope > .acts');
+   if(selection)accountTools.append(selection);
+   if(acts){acts.querySelector('.btn-sw')?.remove();accountTools.append(acts);}
+   const right=top.querySelector('.hdrright');if(right)right.remove();
+   card.append(window.fleetLimitFooter('',()=>refreshProviderLimits(engine),btn=>openLimitSettings(engine,btn)),accountTools);
    card.querySelectorAll(':scope > .row').forEach(row=>{
     const label=row.querySelector('.lbl'),percent=label?.querySelector('b');if(!label||!percent)return;
     label.insertBefore(percent,label.lastElementChild);
@@ -1193,10 +1179,6 @@ JS = r'''
    });
   }
   paintCardDates(card,a,engine);
-  const footer=card.querySelector('.fleet-card-footer');
-  const pick=card.querySelector('.fleet-pick')||card.querySelector('.acts .btn-sw');if(pick&&pick.parentElement!==footer)footer.append(pick);
-  // у карточки Claude DEV кнопка «Войти заново» на виду, как у карточки PROD (раньше — только в меню ⋯)
-  if(engine==='claude'&&footer&&!footer.querySelector('.fleet-footer-relogin')){const rb=el('button','btn-relogin fleet-footer-relogin','🔑 Войти заново');rb.type='button';rb.title='Новый вход в этот аккаунт Claude: ссылка и код';rb.addEventListener('click',e=>{e.stopPropagation();if(typeof reloginAsk==='function')reloginAsk(slot,rb)});footer.append(rb)}
   const windows=engine==='codex'?a.windows||[]:[{mins:300,...a.five_hour},{mins:10080,...a.seven_day}];
   const session=windows.find(w=>w.mins===300),week=windows.find(w=>w.mins===10080);
   const ordered=engine==='codex'?[session,week,...windows.filter(w=>w!==session&&w!==week)].filter(Boolean):windows;
@@ -1204,15 +1186,11 @@ JS = r'''
    const reset=row.querySelector('.lbl')?.lastElementChild;if(!reset)return;
    paintWindowReset(reset,ordered[i],ordered[i]?.mins===10080?1:0);reset.title=reset.textContent;
   });
-  const paused=isActive&&document.documentElement.classList.contains('ag-pause-'+engine);card.classList.toggle('fleet-paused',paused);
-  let text='В ожидании',tone='',caption='Запас лимита';
-  if(a.loading){text='Проверка данных';caption='Обновляем лимиты'}
-  else if(a.error||a.login_required||a.stale||a.lapsed){text='Нужна проверка';tone='problem';caption='Подробности в меню ⋯'}
-  else if(isActive){text='Выбран';tone='active';caption='Сейчас в работе'}
-  else if(a.reached||session?.pct>=100||week?.pct>=100){text='Лимит '+(week?.pct>=100?'недели':'сессии');tone='limited';caption='Время сброса указано выше'}
-  else if(session?.pct==null&&week?.pct==null){text='Нет данных';caption='Ожидаем данные лимитов'}
-  if(paused){const issue=!!(a.error||a.login_required||a.stale||a.lapsed);text=issue?'На паузе · нужна проверка':'На паузе · выбран';tone='paused';caption=issue?'Проверь данные в меню ⋯':'Агент на паузе';}
-  const state=card.querySelector('.fleet-card-state');state.className='fleet-card-state'+(tone?' '+tone:'');putText(state,text);putText(card.querySelector('.fleet-card-caption'),caption);
+  const issue=a.login_required?'Нужно войти заново':a.error||a.stale||a.lapsed?'Нужна проверка':'';
+  window.fleetLimitState(card.querySelector('.fleet-card-state'),engine,issue);
+  const modelButton=engine==='claude'?claudeModel:codexModel;
+  const model=modelButton.querySelector('.cxmodn').textContent.trim(),effort=modelButton.querySelector('.cxmode').textContent.trim();
+  putText(card.querySelector('.fleet-card-caption'),[model,effort].filter(Boolean).join(' · '));
  }
  // Сводка, модель и настройки каждого провайдера собраны в одну плитку.
  const liveStrip=el('section','fleet-active-strip');liveStrip.id='fleetActiveAccounts';liveStrip.setAttribute('aria-label','Активные аккаунты и использованные лимиты');
@@ -1282,7 +1260,9 @@ JS = r'''
  const liveNodes={},liveSnapshots=new Map(),compactNodes={};
  for(const engine of ['claude','codex']){
   const compact=el('span','fleet-compact-account '+engine);compact.dataset.engine=engine;
-  compact.append(el('strong','fleet-compact-name'),el('span','fleet-compact-warning'));
+  const compactIdentity=el('span','fleet-compact-id');
+  compactIdentity.append(el('strong','fleet-compact-name'),el('span','fleet-compact-prof'));
+  compact.append(compactIdentity,el('span','fleet-compact-warning'));
   const modelBrief=el('span','fleet-compact-model'),effortBrief=el('span','fleet-compact-effort');
   modelBrief.append(el('span','fleet-compact-label','Модель'),el('b','','—'));effortBrief.append(el('span','fleet-compact-label','Effort'),el('b','','—'));compact.append(modelBrief,effortBrief);
   for(const kind of ['session','week']){
@@ -1424,7 +1404,19 @@ JS = r'''
  claudeModel.addEventListener('click',()=>{if(!claudeQ.hidden){closeClaudeQ();return}cxQClose();cxPopClose();cxMenuClose();document.getElementById('scrim').hidden=true;claudeQ.hidden=false;claudeModel.setAttribute('aria-expanded','true');paintClaudeModel(lastModel);placePanel(claudeQ,claudeModel,330)});
  codexModel.addEventListener('click',()=>{closeClaudeQ();document.getElementById('scrim').hidden=true});
  cxQPlace=function(){placePanel(document.getElementById('cxQ'),codexModel,330)};
- cxPopPlace=function(){placePanel(document.getElementById('cxPop'),codexGear,580)};
+ let codexSettingsAnchor=codexGear,claudeSettingsAnchor=gear;
+ function currentLimitAnchor(anchor,selector){
+  return anchor.isConnected?anchor:document.querySelector(selector+' [data-limit-action=settings]')||anchor;
+ }
+ cxPopPlace=function(){placePanel(document.getElementById('cxPop'),currentLimitAnchor(codexSettingsAnchor,'#cxcards'),580)};
+ async function refreshProviderLimits(engine){
+  if(engine==='claude'){const ok=await load(true);await ccpLoad();return ok;}
+  const ok=await cxLoad(true);await cxlpLoad();return ok;
+ }
+ function openLimitSettings(engine,anchor){
+  if(engine==='claude'){gear.click();claudeSettingsAnchor=anchor;placePanel(modal,anchor,580);return;}
+  scrim.hidden=true;closeClaudeQ();codexSettingsAnchor=anchor;cxPopOpen();
+ }
  document.getElementById('cxQ').classList.add('fleet-quick-panel');document.getElementById('cxPop').classList.add('fleet-settings-panel');document.getElementById('cxPop').setAttribute('aria-modal','true');
  // Нативные настройки Claude и общие разделы сохраняют все узлы и обработчики.
  const scrim=document.getElementById('scrim'),modal=scrim.querySelector('.modal');scrim.classList.add('fleet-settings-scrim');modal.classList.add('fleet-settings-panel');modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-labelledby','modalTitle');
@@ -1454,16 +1446,19 @@ JS = r'''
   catch(err){toast('⚠ '+err.message)}finally{e.target.disabled=false}
  });
  function ownButton(text,action){const button=el('button','ghostbtn',text);button.type='button';button.addEventListener('click',action);return button}
- function toCards(selector,close){close();accFold.open=true;setTimeout(()=>(document.querySelector(selector+' .card')||document.querySelector(selector))?.scrollIntoView({behavior:'smooth',block:'center'}),80)}
  function paintOwnAccounts(){
-  const accounts=Object.keys(lastSnap?.accounts||{}),active=lastSnap?.active;
-  claudeOwnAccounts.replaceChildren(el('span','fleet-own-text',accounts.length?'Аккаунты: '+accounts.length+' · сейчас '+(active||'—'):'Аккаунтов пока нет'),
-   ...(!claudeLinked()?[ownButton('Подключить аккаунт',()=>{document.getElementById('modalDone').click();setTimeout(()=>acctAdd(),80)})]:[]),
-   ownButton('Управление аккаунтами ↓',()=>toCards('#cards',()=>document.getElementById('modalDone').click())));
-  const cx=(typeof cxData!=='undefined'&&cxData?.accounts)||[],current=typeof cxLimAcc==='function'?cxLimAcc():null;
-  codexOwnAccounts.replaceChildren(el('span','fleet-own-text',cx.length?'Аккаунты: '+cx.length+' · сейчас '+(current?.label||current?.slot||'—'):'Аккаунтов пока нет'),
-   ...(!cx.length?[ownButton('Подключить аккаунт',()=>{cxPopClose();setTimeout(()=>cxAdd(),80)})]:[]),
-   ownButton('Управление аккаунтами ↓',()=>toCards('#cxcards',cxPopClose)));
+  for(const [target,selector,connected,openAdd,close] of [
+   [claudeOwnAccounts,'#cards',claudeLinked(),acctAdd,()=>document.getElementById('modalDone').click()],
+   [codexOwnAccounts,'#cxcards',!!cxData?.accounts?.length,cxAdd,cxPopClose],
+  ]){
+   const source=document.querySelector(selector+' .fleet-account-tools');
+   if(source){
+    const pane=source.cloneNode(true);pane.className='fleet-account-settings';pane.hidden=false;
+    target.replaceChildren(pane);
+   }else if(!connected){
+    target.replaceChildren(ownButton('Подключить аккаунт',()=>{close();setTimeout(openAdd,80)}));
+   }else target.replaceChildren();
+  }
  }
  const codexThresholds=group('Лимиты',[cxOptions,el('div','fleet-catalog-note fleet-limit-hint',LIMIT_HINT)]);codexThresholds.id='fleetCxLimits';document.querySelector('#cxPop > .cxpbody').prepend(codexThresholds);
  // Каталог моделей: ручная проверка в фоне, без изменения выбранной модели.
@@ -1548,13 +1543,13 @@ JS = r'''
  new MutationObserver(paintSettingsState).observe(document.getElementById('cxPop'),{attributes:true,attributeFilter:['hidden']});
  gear.setAttribute('aria-haspopup','dialog');
  profilesBtn.addEventListener('click',()=>{if(!menu.hidden){cxMenuClose();return}cxPopClose();cxQClose();closeClaudeQ();if(!scrim.hidden)document.getElementById('modalDone').click();profileOpener=profilesBtn;cxMenuOpen()});
- gear.addEventListener('click',()=>{cxPopClose();cxMenuClose();cxQClose();closeClaudeQ();scrim.dataset.view='claude';putText(claudeTitle,'Настройки Claude');common.open=false;paintClaudeLimits();paintOwnAccounts();placePanel(modal,gear,580);paintSettingsState()});
+ gear.addEventListener('click',()=>{claudeSettingsAnchor=gear;cxPopClose();cxMenuClose();cxQClose();closeClaudeQ();scrim.dataset.view='claude';putText(claudeTitle,'Настройки Claude');common.open=false;paintClaudeLimits();paintOwnAccounts();placePanel(modal,gear,580);paintSettingsState()});
  generalGear.addEventListener('click',()=>{if(!scrim.hidden&&scrim.dataset.view==='general'){document.getElementById('modalDone').click();return}gear.click();scrim.dataset.view='general';putText(claudeTitle,'Общие настройки');common.open=true;placePanel(modal,generalGear,580);paintSettingsState()});
- codexGear.addEventListener('click',()=>{scrim.hidden=true;closeClaudeQ()});
+ codexGear.addEventListener('click',()=>{scrim.hidden=true;closeClaudeQ();codexSettingsAnchor=codexGear;paintOwnAccounts();if(!document.getElementById('cxPop').hidden)cxPopPlace()});
  modalClose.addEventListener('click',()=>{document.getElementById('modalDone').click();(scrim.dataset.view==='general'?generalGear:gear).focus()});
  document.addEventListener('pointerdown',event=>{if(!event.target.closest('#fleetClaudeQ,#fleetClaudeModel'))closeClaudeQ()});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!claudeQ.hidden){closeClaudeQ();claudeModel.focus()}});
- addEventListener('resize',()=>{if(!claudeQ.hidden)placePanel(claudeQ,claudeModel,330);if(!scrim.hidden)placePanel(modal,scrim.dataset.view==='general'?generalGear:gear,580)});
+ addEventListener('resize',()=>{if(!claudeQ.hidden)placePanel(claudeQ,claudeModel,330);if(!scrim.hidden)placePanel(modal,scrim.dataset.view==='general'?generalGear:currentLimitAnchor(claudeSettingsAnchor,'#cards'),580)});
  if(!scrim.hidden){scrim.dataset.view='general';putText(claudeTitle,'Общие настройки');common.open=true;placePanel(modal,generalGear,580);paintSettingsState()}
  if(lastModel)paintClaudeModel(lastModel);
 
@@ -1636,7 +1631,6 @@ JS = r'''
   const d=snapshot||((typeof lastSnap!=='undefined'&&lastSnap)||{}),rows=Object.entries(d.accounts||{});
   document.querySelectorAll('#cards > .card').forEach((card,i)=>{if(rows[i])decorateCard(card,rows[i][1],rows[i][0],'claude')});
   paintClaudeCount(rows.length);
-  const current=rows.find(([,a])=>a.active);putText(claudeNote,current?(document.documentElement.classList.contains('ag-pause-claude')?'Выбран: ':'Сейчас: ')+(current[1].label||current[1].name||current[0]):'Активный аккаунт не выбран');
   const accounts=(typeof cxData!=='undefined'&&cxData?.accounts)||[];
   document.querySelectorAll('#cxcards > .card').forEach((card,i)=>{if(accounts[i])decorateCard(card,accounts[i],accounts[i].slot,'codex')});
   putText(xh.querySelector('.fleet-count'),countText(accounts.length));
@@ -1645,13 +1639,10 @@ JS = r'''
  window.addEventListener('wk-state',()=>refreshVisuals()); // состояние паузы меняется независимо от данных аккаунтов
  const originalCards=renderCards;renderCards=function(d){originalCards(d);refreshVisuals(d)};
  const previousCodexRender=cxRender;cxRender=function(){previousCodexRender();refreshVisuals()};
- document.addEventListener('click',event=>{document.querySelectorAll('.fleet-card-details[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false})});
- document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.fleet-card-details[open]').forEach(menu=>menu.open=false)});
  refreshVisuals();
  setInterval(()=>{if(!document.hidden)refreshVisuals()},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisuals()});
 
- // Меняется только представление; исходные кнопки паузы и живой таймер сохраняются.
  // Заголовок начинаетcя с реальных ролей: ведущий, затем исполнитель.
  Object.assign(I18N.ru,{cxpN_orchestrator:'Codex → Claude',cxpN_codex:'Codex · самостоятельно',cxpN_codex_solo_full:'Codex Full · самостоятельно',cxeN:'Codex · самостоятельно · аварийный',cxeHdr:'Codex · самостоятельно · аварийный',cxeOnT:'Codex · самостоятельно · аварийный включён'});
  Object.assign(I18N.en,{cxpN_orchestrator:'Codex → Claude',cxpN_codex:'Codex · solo',cxpN_codex_solo_full:'Codex Full · solo',cxeN:'Codex · solo · emergency',cxeHdr:'Codex · solo · emergency',cxeOnT:'Codex · solo · emergency enabled'});
@@ -1945,7 +1936,7 @@ JS = r'''
   if(mirrorState.updating)return {valid:false,text:'Завершается обновление панели. Профиль можно применить после проверки.'};
   if(manualRevision!==mirrorState.revision)return {valid:false,text:'Профиль изменился в другом окне. Верни текущий выбор перед применением.',stale:true};
   const roles=manualEngines.filter(engine=>manualDraft[engine]);
-  if(roles.length===1){const engine=roles[0],role=manualDraft[engine];return {valid:true,text:(role==='duo'?'Claude · Opus → Sonnet: Opus ставит задачи, Sonnet пишет код; Codex не участвует':mirrorNames[engine]+' Full · самостоятельно; '+mirrorNames[manualOther(engine)]+' не участвует')+(engine==='claude'?manualProdNote():'')}}
+  if(roles.length===1){const engine=roles[0],role=manualDraft[engine];return {valid:true,text:(role==='duo'?'Claude · Opus → Sonnet: Opus ставит задачи, Sonnet пишет код; Codex не участвует':mirrorNames[engine]+' Full · самостоятельно; '+mirrorNames[manualOther(engine)]+' не участвует')}}
   if(roles.length===2&&manualEngines.every(e=>manualDraft[e]==='full'))return {valid:false,text:'Claude и Codex работают самостоятельно в отдельных консолях. Текущий профиль уже действует.'};
   return {valid:false,text:'Выбери Full или Opus → Sonnet. До применения текущая работа продолжается.'};
  }

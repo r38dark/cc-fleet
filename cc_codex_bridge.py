@@ -9,6 +9,9 @@
 #    Режим и доступ переключает только человек, в карточке балансера.
 # Инициативы у Codex нет: он отвечает только на сообщения человека и сам заданий не создаёт.
 import datetime, json, math, os, re, secrets, stat, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
+import http.client
+import socket
+
 import cc_codex
 import cc_quota_alerts as quota_alerts
 import queue
@@ -463,6 +466,43 @@ def reset_thread():
 
 
 # ---------------------------------------------------------------- Telegram
+def _telegram_connect(address, timeout, source_address):
+    """Prefer IPv4 for direct Telegram connections; keep HTTPS tunnels and IPv6 working."""
+    host, port = address
+    if host != "api.telegram.org":
+        return socket.create_connection(address, timeout, source_address)
+    peers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    ipv6_available = any(peer[0] == socket.AF_INET6 for peer in peers)
+    error = None
+    for family, _, _, _, peer in sorted(peers, key=lambda peer: peer[0] != socket.AF_INET):
+        connect_timeout = min(2, timeout) if ipv6_available and family == socket.AF_INET and isinstance(timeout, (int, float)) else timeout
+        try:
+            connection = socket.create_connection(peer[:2], connect_timeout, source_address)
+        except OSError as exc:
+            error = exc
+            continue
+        if connect_timeout != timeout:
+            connection.settimeout(timeout)
+        return connection
+    if error is not None:
+        raise error
+    raise OSError("No Telegram network addresses")
+
+
+class _TelegramHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        self._create_connection = _telegram_connect
+
+
+class _TelegramHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(_TelegramHTTPSConnection, request, context=self._context)
+
+
+_TG_OPENER = urllib.request.build_opener(_TelegramHTTPSHandler())
+
+
 def tg_api(token, method, payload=None, timeout=30):
     req = urllib.request.Request(f"{TG_API}/bot{token}/{method}",
                                  data=json.dumps(payload or {}).encode(), headers={"Content-Type": "application/json"})
@@ -471,7 +511,7 @@ def tg_api(token, method, payload=None, timeout=30):
 
 def _tg_open(req, timeout):
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _TG_OPENER.open(req, timeout=timeout) as r:
             data = json.loads(r.read())
     except urllib.error.HTTPError as e:
         try:
@@ -636,7 +676,7 @@ def tg_download(token, file_path, limit=TG_FILE_MAX_BYTES, timeout=60):
         raise ImageError("Telegram вернул странный путь к файлу.")
     url = f"{TG_API}/file/bot{token}/{urllib.parse.quote(fp)}"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with _TG_OPENER.open(url, timeout=timeout) as r:
             data = r.read(limit + 1)
     except urllib.error.HTTPError as e:
         raise ImageError(f"Telegram не отдал файл (код {e.code}).") from None

@@ -34,7 +34,7 @@ class Page(unittest.TestCase):
     def test_accounts_strip_gives_the_width_to_prod(self):
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cc_overview.py"), encoding="utf-8").read()
         self.assertIn('html.no-dev:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="claude"]{display:none}', src)
-        self.assertIn('html.no-dev:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc[data-engine="prod"]{grid-column:1/-1}', src)
+        self.assertIn('html:root:root:root #fleetActiveAccounts.fleet-acc-mode #fleetLiveRows{display:grid;grid-template-columns:minmax(0,1fr)', src)
 
     @unittest.skipUnless(shutil.which("node"), "нужен node")
     def test_logic_in_node(self):
