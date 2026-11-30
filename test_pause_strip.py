@@ -37,12 +37,14 @@ const els={};
 let clockNow=NOW_JSON;Date.now=()=>clockNow;
 const mkEl=()=>({hidden:false,style:{},dataset:{},classList:{toggle(){}},title:'',children:[],appendChild(c){this.children.push(c)}});
 const wrap=mkEl();Object.assign(wrap,{clientLeft:0,clientTop:0,getBoundingClientRect:()=>({left:100,top:50}),querySelectorAll:()=>[]});
-const document={querySelector:()=>wrap,getElementById:id=>els[id]||null,
+const group=mkEl();els.fleetQuotaBanners=group;
+const document={documentElement:{classList:{contains:()=>FULLSCREEN_JSON}},querySelector:()=>wrap,getElementById:id=>els[id]||null,
  createElement(){const e=mkEl();Object.defineProperties(e,{id:{set(v){this._id=v;els[v]=this},get(){return this._id}},
- innerHTML:{set(v){this.html=v;if(v.includes('ccps-state'))this.children=[mkEl(),mkEl(),mkEl()]},get(){return this.html||''}}});return e}};
+ innerHTML:{set(v){this.html=v;if(v.includes('ccps-state'))this.children=[mkEl(),mkEl(),mkEl()];
+ if(v.includes('ccp-body'))this.children=[mkEl(),{children:[mkEl(),mkEl()]},mkEl()]},get(){return this.html||''}}});return e}};
 const window={FLEET_TZ:'Asia/Irkutsk'},setInterval=()=>0,matchMedia=()=>({matches:false}), LANG='ru';
 const PANES=PANES_JSON.map(p=>({k:p.k,hid:!!p.hid,box:{classList:{toggle(){}},offsetParent:p.off?null:{},getBoundingClientRect:()=>({left:p.l,top:p.t,width:p.w,height:400})}}));
-const T={ccpsPaused:'Пауза по лимитам',ccpBtnOn:'Включить паузу',ccpBtnOff:'Отключить паузу',
+const T={ccpBannerOverride:'Автопауза отключена вручную',ccpBannerUntil:at=>'до '+at,ccpBanner5h:'Лимит на 5 часов',ccpBannerWeek:'Недельный лимит',ccpBannerReset:at=>'сброс '+at,ccpsPaused:'Пауза по лимитам',ccpBtnOn:'Включить паузу',ccpBtnOff:'Отключить паузу',
   limxPause:at=>'пауза по лимитам'+(at?' до '+at:''),limxOutWeek:at=>'лимит недели исчерпан'+(at?' до '+at:''),limxOut5h:at=>'лимит 5 ч исчерпан'+(at?' до '+at:''),limxOut:at=>'лимит исчерпан'+(at?' до '+at:''), TIMER_STRINGS_HERE};
 const tr=(k,...a)=>typeof T[k]==='function'?T[k](...a):T[k];
 const ccpEsc=String,actions=[];
@@ -53,22 +55,28 @@ FUNC_HERE
 cxlpData=mergeQuotaState(...CX_JSON);agyQuotaData=mergeQuotaState(...AGY_JSON);
 ccpPartStrip();
 clockNow+=ADVANCE_JSON;if(ADVANCE_JSON)ccpPartStrip();
-const visible=Object.values(els).filter(e=>e.id!=='ccps'&&!e.hidden);
-for(const e of visible){const btn=e.children[2];if(!btn.hidden)btn.onclick();}
-console.log(JSON.stringify({overlays:visible.map(e=>({id:e.id,html:e.children[1].innerHTML,caption:e.children[0].textContent,kind:e.dataset.kind,top:e.style.top,left:e.style.left,height:e.style.height})),actions}));
+const overlays=Object.values(els).filter(e=>e.id?.startsWith('ccps')&&e.id!=='ccps'&&!e.hidden);
+const banners=group.children.filter(e=>!e.hidden);
+const active=FULLSCREEN_JSON?overlays:banners;
+for(const e of active){const btn=e.children[2];if(!btn.hidden)btn.onclick();}
+console.log(JSON.stringify({
+ overlays:overlays.map(e=>({id:e.id,html:e.children[1].innerHTML,caption:e.children[0].textContent,kind:e.dataset.kind,top:e.style.top,left:e.style.left,height:e.style.height,action:!e.children[2].hidden})),
+ banners:banners.map(e=>({id:e.id,title:e.children[1].children[0].textContent,reason:e.children[1].children[1].textContent,action:!e.children[2].hidden})),actions,
+}));
 '''
 
 
 NOW = 1800000000
 
 
-def run(data=None, panes=("prod",), cx=(None, None), agy=(None, None), advance=0):
+def run(data=None, panes=("prod",), cx=(None, None), agy=(None, None), advance=0, fullscreen=False):
     viewport = [{"k": key, "l": 100 + 600 * i, "t": 50, "w": 600}
                 for i, key in enumerate(panes)]
     js = (HARNESS.replace("FUNC_HERE", FUNC).replace("TIMER_STRINGS_HERE", TIMER_STRINGS)
           .replace("DATA_JSON", json.dumps(data)).replace("CX_JSON", json.dumps(cx))
           .replace("AGY_JSON", json.dumps(agy)).replace("NOW_JSON", str(NOW * 1000))
-          .replace("ADVANCE_JSON", str(advance)).replace("PANES_JSON", json.dumps(viewport)))
+          .replace("ADVANCE_JSON", str(advance)).replace("PANES_JSON", json.dumps(viewport))
+          .replace("FULLSCREEN_JSON", json.dumps(fullscreen)))
     return node(js)
 
 
@@ -113,8 +121,8 @@ class PauseStrip(unittest.TestCase):
         result = run({"claude_limits":{"prod":claude(99,waiting=False,override=True)}},
                      ("prod","codex","agy"), (None,state), (None,state))
         self.assertEqual(result["actions"],[["prod","on"],["codex",False],["agy",False]])
-        for overlay in result["overlays"]:
-            self.assertEqual(overlay["html"], "")
+        self.assertEqual(result["overlays"], [])
+        self.assertTrue(all("Автопауза отключена вручную" in panel["title"] for panel in result["banners"]))
         self.assertEqual(run({"claude_limits":{}}, ("claude","codex","agy"))["overlays"], [])
 
     def test_unknown_reset_does_not_inherit_the_other_windows_time(self):
@@ -124,9 +132,21 @@ class PauseStrip(unittest.TestCase):
         self.assertIn("Время уточняется",html)
         self.assertEqual(html.count("02:00:00"),1)
 
-    def test_separate_banners_and_console_footer_are_removed(self):
-        for provider in ("ccPause","ccPauseDev","ccPauseProd","cxPause","agyPause"):
-            self.assertNotIn(f'id="{provider}"', SRC)
+    def test_top_panel_uses_the_same_windows_and_keeps_only_one_active_control(self):
+        pause = {"active":True,"paused":True,"windows":[300,10080],"can_override":True,
+                 "resume_at":NOW+7200,"resets":{"10080":NOW+7200,"300":NOW+200},"percentages":{"300":94,"10080":99}}
+        args = dict(panes=("codex",), cx=(pause,None))
+        result = run(**args)
+        self.assertEqual(result["banners"][0]["id"], "quotaBanner-codex")
+        self.assertIn("Пауза по лимитам до", result["banners"][0]["title"])
+        self.assertIn("Лимит на 5 часов 94% · сброс", result["banners"][0]["reason"])
+        self.assertIn("Недельный лимит 99% · сброс", result["banners"][0]["reason"])
+        self.assertFalse(result["overlays"][0]["action"])
+        self.assertTrue(run(**args,fullscreen=True)["overlays"][0]["action"])
+        self.assertEqual(result["actions"], [["codex", True]])
+
+    def test_console_footer_is_removed(self):
+        self.assertIn('id="fleetQuotaBanners"', SRC)
         overview = (HERE / "cc_overview.py").read_text()
         self.assertNotIn("fleet-input-status", overview)
         self.assertIn("fleet-input-announcement", overview)

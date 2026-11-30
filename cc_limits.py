@@ -21,7 +21,7 @@ import cc_quota_alerts as quota_alerts
 import cc_update
 import pexpect
 
-VERSION = "2.1.14"  # равна версии релиза; cc_update сверяет её с манифестом перед заменой файлов
+VERSION = "2.1.15"  # равна версии релиза; cc_update сверяет её с манифестом перед заменой файлов
 
 # BASE/PROFILES переопределяемы через env только для изолированного тестирования
 # инсталлятора (install.sh их не трогает — на реальном сервере это фиксированные пути,
@@ -3306,6 +3306,12 @@ body.tpdraging .tpadd.tpdrop{background:rgba(25,80,66,.9)}
 /* баннер лимитов/паузы — в норме скрыт целиком и места не занимает */
 .ccpause{display:flex;gap:12px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid #232a36;border-left:4px solid var(--ccp-accent,var(--mut))}
 .ccpause[hidden]{display:none}
+.fleet-quota-banner{align-items:center;gap:9px;margin:0 0 8px;padding:8px 12px;border-radius:10px}
+.fleet-quota-banner .ccp-dot{width:7px;height:7px;margin:0}
+.fleet-quota-banner .ccp-title{font-size:13px}
+.fleet-quota-banner .ccp-sub{margin-top:1px;font-size:12px}
+.fleet-quota-banner .ccp-btn{flex:none;margin:0;white-space:nowrap;min-height:32px}
+@media(max-width:480px){.fleet-quota-banner .ccp-body{flex-basis:70%}.fleet-quota-banner .ccp-btn{margin-left:16px}}
 .ccpause.lvl-hard{--ccp-accent:#e86b6b;background:linear-gradient(90deg,rgba(224,91,91,.10),rgba(224,91,91,0) 55%),var(--card)}
 .ccpause.lvl-gate{--ccp-accent:#e8b93e;background:linear-gradient(90deg,rgba(232,185,62,.10),rgba(232,185,62,0) 55%),var(--card)}
 .ccpause.lvl-pause{--ccp-accent:#a78bfa;background:linear-gradient(90deg,rgba(167,139,250,.12),rgba(167,139,250,0) 55%),var(--card)}
@@ -3532,8 +3538,7 @@ html.conly #verTag{display:none}
 #fsBtn .fsx{display:none}
 html.conly #fsBtn .fsi{display:none}
 html.conly #fsBtn .fsx{display:block}
-html.conly .svnav,html.conly .svnav+div,html.conly .hdr,html.conly .toolrow,html.conly #cards,html.conly #updBanner,html.conly #ccPause,html.conly #ccPauseDev,html.conly #ccPauseProd,html.conly #cxPause{display:none!important}
-#cxPause:not([hidden]){display:block;padding:0;overflow:visible;margin:0 0 8px}
+html.conly .svnav,html.conly .svnav+div,html.conly .hdr,html.conly .toolrow,html.conly #cards,html.conly #updBanner,html.conly #fleetQuotaBanners{display:none!important}
 html:root:root.conly body{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:0}
 html:root:root.conly .termwrap{flex:1 1 0;min-height:0;margin:0}
 html:root:root.conly .termbox{flex:1 1 0;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none;padding-bottom:36px}
@@ -3875,6 +3880,7 @@ html:root:root .hdrgear.cxmodbtn svg{display:block}
 </style></head><body>
 <div class="hdr"><div class="hdrl"><h1 id="h1">⚡ Claude — лимиты аккаунтов</h1><span class="termdot" id="termDot"></span><button type="button" class="ccli-badge" id="ccliBadge" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg><b>0</b></button><div class="ccli-pop" id="ccliPop" role="dialog" hidden></div><div class="hdrbtns" style="display:flex;align-items:center;gap:10px"><button id="rfBtn" class="hdrgear" title="Обновить сейчас" aria-label="Обновить сейчас"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button id="gear" class="hdrgear" title="Модели"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="addAcct" class="hdrgear" title="Добавить аккаунт" aria-label="Добавить аккаунт" onclick="acctAdd()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div><div class="hdrctl" style="display:flex;align-items:center;gap:10px"><button id="cxInst" class="hdrgear cxinst" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M7 9.5l3 2.5-3 2.5"/><path d="M12.5 15h4.5"/></svg><span class="cxinstn" id="cxInstN">Codex</span><span class="cxinstp" aria-hidden="true">+</span></button><div class="cxgrp" id="cxGrp" hidden><button id="cxBtn" class="hdrgear cxbtn" type="button" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M7 9.5l3 2.5-3 2.5"/><path d="M12.5 15h4.5"/></svg><i class="cxdot" id="cxDot"></i><span class="cxbtnname" id="cxBtnName"></span><span class="cxlim" id="cxLim"></span><svg class="cxcar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button id="cxMod" class="hdrgear cxmodbtn" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="cxmodn" id="cxModN"></span><span class="cxmode" id="cxModE"></span></button><button id="cxGear" class="hdrgear cxgbtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
 <div class="ccpause" id="updBanner" hidden></div>
+<div id="fleetQuotaBanners"></div>
 <div class="termwrap">
  <div class="ctabs" id="cTabs" role="tablist" hidden><button type="button" class="iconbtn ctab on" id="ctClaude" role="tab" aria-selected="true" data-s="claude">Claude</button><button type="button" class="iconbtn ctab" id="ctProd" role="tab" aria-selected="false" data-s="prod" hidden>Claude</button><button type="button" class="iconbtn ctab" id="ctCodex" role="tab" aria-selected="false" data-s="codex">Codex</button><span class="ctacts"><button type="button" class="iconbtn ctstop" id="ctCompact" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4"/></svg></button><button type="button" class="iconbtn ctstop" id="ctNew" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7"/><path d="M3 16v-4h4"/></svg></button><button type="button" class="iconbtn ctstop" id="ctRedraw" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button></span></div>
  <div class="tzoom"><button type="button" class="iconbtn" id="tzMinus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><button type="button" class="tzval" id="tzVal">100%</button><button type="button" class="iconbtn" id="tzPlus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="iconbtn" id="splitBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button><button type="button" class="iconbtn" id="fsBtn"><svg class="fsi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fsx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
@@ -4156,6 +4162,8 @@ const I18N={
   ccpsBody:'Новые действия ждут сброса. Сообщения в Telegram встают в очередь, беседа сохранена — после сброса работа продолжится сама.',
   ccpsBodyCx:'Переключаться некуда. Сообщения из Telegram ждут в очереди и уйдут сами после сброса.',
   ccpsPaused:'Пауза по лимитам',ccpsUnavailable:'Консоль недоступна',
+  ccpBannerOverride:'Автопауза отключена вручную',ccpBannerUntil:at=>`до ${at}`,
+  ccpBanner5h:'Лимит на 5 часов',ccpBannerWeek:'Недельный лимит',ccpBannerReset:at=>`сброс ${at}`,
   ccpsReset5h:'5 часов · до сброса',ccpsResetWeek:'Неделя · до сброса',ccpsReset:'До сброса лимита',ccpsUnknown:'Время уточняется',ccpsDays:n=>`${n} д`,
   limxPause:at=>'пауза по лимитам'+(at?' до '+at:''),limxOutWeek:at=>'лимит недели исчерпан'+(at?' до '+at:''),limxOut5h:at=>'лимит 5 ч исчерпан'+(at?' до '+at:''),limxOut:at=>'лимит исчерпан'+(at?' до '+at:''),
   limxTipPause:'Новые действия ждут сброса, беседа сохранена.',limxTipOut:'Настоящий лимит исчерпан: новые запросы не пройдут до сброса, беседа сохранена.',
@@ -4669,6 +4677,8 @@ const I18N={
   ccpsBody:'New actions wait for the reset. Telegram messages are queued, the conversation is kept — work resumes by itself after the reset.',
   ccpsBodyCx:'Nowhere to switch. Telegram messages wait in the queue and go out by themselves after the reset.',
   ccpsPaused:'Paused on limits',ccpsUnavailable:'Console unavailable',
+  ccpBannerOverride:'Automatic pause disabled',ccpBannerUntil:at=>`until ${at}`,
+  ccpBanner5h:'5-hour limit',ccpBannerWeek:'Weekly limit',ccpBannerReset:at=>`resets ${at}`,
   ccpsReset5h:'5 hours · until reset',ccpsResetWeek:'Week · until reset',ccpsReset:'Until limit reset',ccpsUnknown:'Reset time unavailable',ccpsDays:n=>`${n} d`,
   limxPause:at=>'paused on limits'+(at?' until '+at:''),limxOutWeek:at=>'weekly limit used up'+(at?' until '+at:''),limxOut5h:at=>'5 h limit used up'+(at?' until '+at:''),limxOut:at=>'limit used up'+(at?' until '+at:''),
   limxTipPause:'New actions wait for the reset; the conversation is kept.',limxTipOut:'The real limit is used up: new requests fail until the reset; the conversation is kept.',
@@ -5178,6 +5188,7 @@ function setConly(on,save){
  $('#dockZone').classList.remove('pin');
  try{if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}
  PANES.forEach(P=>{P.stick=true});stickBottom();
+ if(document.getElementById('ccps'))ccpPartStrip();
  requestAnimationFrame(stickBottom);
  setTimeout(stickBottom,350);
 }
@@ -7378,10 +7389,59 @@ function ccpsTimerHtml(s,now){
   return '<div class="ccps-clock" style="--ccps-count:'+windows.length+';--ccps-chars:'+value.length+';--ccps-caption-chars:'+caption.length+'"><div class="ccps-caption">'+ccpEsc(caption)+'</div><div class="ccps-value'+(!w.resume_at?' ccps-unknown':'')+'" role="timer" aria-live="off">'+ccpEsc(value)+'</div></div>';
  }).join('');
 }
+function ccpBindAction(btn,k,act){
+ btn.hidden=!act;
+ const actionKey=k+':'+act;
+ if(act){const label=tr(act==='on'?'ccpBtnOn':'ccpBtnOff');if(btn.textContent!==label)btn.textContent=label;}
+ if(btn.dataset.action===actionKey)return;
+ btn.dataset.action=actionKey;
+ btn.disabled=false;
+ if(!act)return;
+ btn.onclick=()=>k==='codex'?cxlpToggle(act==='off',btn)
+  :k==='agy'?window.agyQuotaToggle(act==='off',btn):ccpToggle(act,btn,k);
+}
+function ccpBannerRender(states){
+ const group=document.getElementById('fleetQuotaBanners');
+ if(!group)return;
+ for(const [k,name] of Object.entries(LIMX_NAMES)){
+  const s=states[k],act=limxPauseAction(k,s),id='quotaBanner-'+k;
+  let el=document.getElementById(id);
+  if(!s&&!act){if(el)el.hidden=true;continue;}
+  if(!el){
+   el=document.createElement('div');el.id=id;
+   el.innerHTML='<span class="ccp-dot" aria-hidden="true"></span><div class="ccp-body"><div class="ccp-title"></div><div class="ccp-sub"></div></div><button type="button" class="ccp-btn" hidden></button>';
+   group.appendChild(el);
+  }
+  const cls='ccpause fleet-quota-banner '+(s?.kind==='out'?'lvl-hard':s?'lvl-pause':'lvl-off');
+  if(el.className!==cls)el.className=cls;
+  const [title,reason]=el.children[1].children;
+  const until=s?.until?limxAt(s.until,s.win==='week'):'';
+  const status=!s?tr('ccpBannerOverride'):s.kind==='out'?tr('limxOut',until)
+   :tr('ccpsPaused')+(until?' '+tr('ccpBannerUntil',until):'');
+  const windows=s?ccpsWindows(s):[],q=limxQuota(k);
+  const detail=windows.map(w=>{
+   const mins=w.window==='5h'?300:w.window==='week'?10080:null;
+   const label=mins?tr(mins===300?'ccpBanner5h':'ccpBannerWeek'):'';
+   const pct=q?.percentages?.[mins]??(w.window===q?.window?q.pct:null);
+   const reason=label+(Number.isFinite(pct)?' '+Math.floor(pct)+'%':'');
+   if(windows.length===1&&until&&reason)return reason;
+   const reset=w.resume_at?tr('ccpBannerReset',limxAt(w.resume_at*1000,w.window==='week')):tr('ccpsUnknown');
+   return reason?reason+' · '+reset:reset;
+  }).join('  /  ');
+  const heading=name+' · '+status;
+  if(title.textContent!==heading)title.textContent=heading;
+  if(reason.textContent!==detail)reason.textContent=detail;
+  reason.hidden=!detail;
+  ccpBindAction(el.children[2],k,act);
+  el.hidden=false;
+ }
+}
 function ccpPartStrip(){
  const wrap=document.querySelector('.termwrap');if(!wrap)return;
  let box=document.getElementById('ccps');
  const states=Object.fromEntries(Object.keys(LIMX_NAMES).map(k=>[k,limxState(k)]));
+ ccpBannerRender(states);
+ const fullscreen=document.documentElement.classList.contains('conly');
  for(const tab of wrap.querySelectorAll('.ctab[data-s],.tphd[data-k]')){
   const s=states[tab.dataset.s||tab.dataset.k];
   tab.classList.toggle('quota-held',!!s);
@@ -7398,7 +7458,7 @@ function ccpPartStrip(){
  const wr=wrap.getBoundingClientRect();
  for(const el of box.children)if(+el.id.slice(4)>=PANES.length)el.hidden=true;
  PANES.forEach((P,i)=>{
-  const s=states[P.k],act=limxPauseAction(P.k,s),b=P.box,r=b.getBoundingClientRect();
+  const s=states[P.k],act=fullscreen?limxPauseAction(P.k,s):'',b=P.box,r=b.getBoundingClientRect();
   b.classList.toggle('quota-held',!!s);
   let el=document.getElementById('ccps'+i);
   if((!s&&!act)||P.hid||r.width<120||b.offsetParent===null){if(el)el.hidden=true;return;}
@@ -7413,16 +7473,7 @@ function ccpPartStrip(){
   state.hidden=!s;
   const html=s?ccpsTimerHtml(s,Date.now()):'';
   if(clocks.innerHTML!==html)clocks.innerHTML=html;
-  const actionKey=P.k+':'+act;
-  if(btn.dataset.action!==actionKey){
-   btn.dataset.action=actionKey;
-   btn.disabled=false;
-   const engine=P.k;
-   btn.onclick=()=>engine==='codex'?cxlpToggle(act==='off',btn)
-    :engine==='agy'?window.agyQuotaToggle(act==='off',btn):ccpToggle(act,btn,engine);
-  }
-  if(act)btn.textContent=tr(act==='on'?'ccpBtnOn':'ccpBtnOff');
-  btn.hidden=!act;
+  ccpBindAction(btn,P.k,act);
   el.title=s?limxTitle(P.k,s):'';el.hidden=false;
   el.style.top=Math.round(r.top-wr.top-wrap.clientTop)+'px';el.style.left=Math.round(r.left-wr.left-wrap.clientLeft)+'px';
   el.style.width=Math.round(r.width)+'px';el.style.height=Math.round(r.height)+'px';

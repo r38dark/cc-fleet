@@ -1255,7 +1255,7 @@ function installTopObservers(){
  }
  if(typeof ResizeObserver!=='undefined'){
   var szObs=new ResizeObserver(function(){schedFitConsole();});
-  ['updBanner'].forEach(function(id){
+  ['updBanner','fleetQuotaBanners'].forEach(function(id){
    var el=$i(id);if(el)szObs.observe(el);
   });
   var hdr=document.querySelector('.hdr');if(hdr)szObs.observe(hdr);

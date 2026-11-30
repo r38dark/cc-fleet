@@ -1087,7 +1087,12 @@ JS = r'''
  fitConsoleFill();
  addEventListener('resize',fitConsoleFill);addEventListener('orientationchange',fitConsoleFill);addEventListener('load',fitConsoleFill);window.visualViewport?.addEventListener('resize',fitConsoleFill);
  mobileConsole.addEventListener('change',()=>{fillShown=0;fitConsoleFill()});
- if(window.ResizeObserver)new ResizeObserver(fitConsoleFill).observe(hdr);
+ if(window.ResizeObserver){
+  const chromeObserver=new ResizeObserver(fitConsoleFill);
+  chromeObserver.observe(hdr);
+  const quotaBanners=document.getElementById('fleetQuotaBanners');
+  if(quotaBanners)chromeObserver.observe(quotaBanners);
+ }
  new MutationObserver(()=>{fitConsoleFill();syncLegacyDock()}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  {const comp=document.querySelector('.fleet-composer');if(comp&&window.ResizeObserver)new ResizeObserver(fitDockLift).observe(comp);addEventListener('resize',fitDockLift);window.visualViewport?.addEventListener('resize',fitDockLift)}
  mobileConsole.addEventListener('change',placeConsoleControls);
