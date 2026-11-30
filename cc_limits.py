@@ -2637,6 +2637,11 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print(f"{self.address_string()} {fmt % args}", flush=True)
 
+    def log_request(self, code="-", size="-"):
+        # Query parameters may include API credentials or one-time dialog keys.
+        self.log_message('"%s %s %s" %s %s', self.command,
+                         self.path.partition("?")[0], self.request_version, code, size)
+
     def do_GET(self):
         from urllib.parse import urlparse, parse_qs
         u = urlparse(self.path)

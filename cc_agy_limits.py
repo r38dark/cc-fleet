@@ -304,7 +304,7 @@ class AccountLimits:
         meta = self.console._meta() if self.console else {}
         pending = meta.get("pending_settings") or {}
         with self.lock:
-            return {
+            result = {
                 "ok": True,
                 "active": active,
                 "threshold": self.state["threshold"],
@@ -316,10 +316,12 @@ class AccountLimits:
                 "model": settings.get("model") or self.agy.cli_default_model(),
                 "effort": settings.get("effort") or "",
                 "pending_model": pending.get("model"),
-                "limit_pause": self.limit_pause(),
-                "limit_notice": self.limit_notice(),
-                "quota": self.quota.public() if self.quota else {},
             }
+        # Guard.tick() may hold its lock while reading account limits.
+        result["limit_pause"] = self.limit_pause()
+        result["limit_notice"] = self.limit_notice()
+        result["quota"] = self.quota.public() if self.quota else {}
+        return result
 
     def tick(self):
         self.refresh()

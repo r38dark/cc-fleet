@@ -4,6 +4,7 @@ import html
 import http.client
 import io
 import json
+import math
 import os
 import queue as std_queue
 import re
@@ -36,6 +37,7 @@ LIM_EVERY = 300
 LIM_WARN = 90
 LIM_CLEAR = 80
 SUB_STEPS = (7, 3, 1, 0)
+_STATE_LOCK = threading.Lock()
 
 _ROBOTO_DIR = Path("/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF")
 _DEJAVU_DIR = Path("/usr/share/fonts/truetype/dejavu")
@@ -113,8 +115,36 @@ def _load_state():
     return data
 
 
-def _save_state(st):
-    cc_agy.jsave(_state_path(), st, mode=0o600)
+def _update_state(**fields):
+    # Telegram poll offsets and quota alerts are updated by different threads.
+    with _STATE_LOCK:
+        state = _load_state()
+        state.update(fields)
+        cc_agy.jsave(_state_path(), state, mode=0o600)
+
+
+def _quota_alerts(acc, alerts, now):
+    if (any(acc.get(k) for k in ("error", "stale", "login_required", "lapsed", "loading"))
+            or not acc.get("ts") or now - acc["ts"] > 240):
+        return []
+    messages = []
+    for window in acc.get("windows") or []:
+        mins, pct = window.get("mins"), window.get("pct")
+        if mins not in (300, 10080) or not isinstance(pct, (int, float)) or not math.isfinite(pct):
+            continue
+        label = "5-часового окна" if mins == 300 else "недельного окна"
+        full, warn = f"full_{mins}", f"warn_{mins}"
+        if pct >= 100 and not alerts.get(full):
+            alerts[full] = True
+            messages.append(f"🔴 Antigravity: лимит {label} исчерпан (100%). "
+                            f"Сброс: {_fmt_reset_iso(window.get('resets_at'))}.")
+        elif pct < LIM_CLEAR:
+            alerts.pop(full, None)
+            alerts.pop(warn, None)
+        elif LIM_WARN <= pct < 100 and not alerts.get(full) and not alerts.get(warn):
+            alerts[warn] = True
+            messages.append(f"⚠️ Antigravity: использовано {pct:.0f}% {label}.")
+    return messages
 
 
 def public():
@@ -1136,13 +1166,10 @@ class Bridge:
         cli = self._client
         s = load()
         allowed_cid = str(s.get("chat_id") or "")
-        st = _load_state()
-        offset = int(st.get("offset") or 0)
+        offset = int(_load_state().get("offset") or 0)
         try:
             me = cli.call("getMe", {}, timeout=15)
-            st["bot"] = {"username": me.get("username") or "", "id": me.get("id")}
-            st["last_error"] = ""
-            _save_state(st)
+            _update_state(bot={"username": me.get("username") or "", "id": me.get("id")}, last_error="")
             cli.call("deleteWebhook", {"drop_pending_updates": False}, timeout=15)
             cli.call("setMyCommands", {"commands": [
                 {"command": "limits", "description": "📊 Лимиты (5ч / неделя) и подписка"},
@@ -1156,8 +1183,7 @@ class Bridge:
                 {"command": "menu", "description": "🎛 Кнопки меню"},
             ]}, timeout=15)
         except Exception as exc:
-            st["last_error"] = _mask(exc)
-            _save_state(st)
+            _update_state(last_error=_mask(exc))
 
         quick = {
             "📊 Лимиты": "/limits",
@@ -1178,8 +1204,7 @@ class Bridge:
                 backoff = 2
                 for upd in updates or []:
                     offset = int(upd["update_id"]) + 1
-                    st["offset"] = offset
-                    _save_state(st)
+                    _update_state(offset=offset)
                     cb = upd.get("callback_query")
                     if isinstance(cb, dict):
                         self._handle_callback(cb, allowed_cid)
@@ -1221,8 +1246,7 @@ class Bridge:
             except Exception as exc:
                 if self._stop.is_set():
                     break
-                st["last_error"] = _mask(exc)
-                _save_state(st)
+                _update_state(last_error=_mask(exc))
                 self._stop.wait(backoff)
                 backoff = min(backoff * 2, 30)
 
@@ -1233,17 +1257,11 @@ class Bridge:
             self._enqueue_telegram(int(cid), ent["text"], ent["atts"])
 
     def _work_loop(self):
-        was_held = False
         while not self._stop.is_set():
             pause = LIMIT_PAUSE() or {}
             if pause.get("active"):
-                was_held = True
                 self._stop.wait(1.0)
                 continue
-            if was_held:
-                was_held = False
-                if len(self.inputs) > 0:
-                    self._notice_async(f"▶ Antigravity: лимит снова доступен — отправляю очередь ({len(self.inputs)}).")
             ready = self.inputs.take_ready(limit=1)
             if not ready:
                 self._stop.wait(0.25)
@@ -1323,30 +1341,9 @@ class Bridge:
                 if not b:
                     continue
                 acc = cc_agy.fetch_account(b, force=False)
-                st = _load_state()
-                alerts = dict(st.get("alerts") or {})
-                changed = False
-                for w in acc.get("windows") or []:
-                    m = str(w.get("mins"))
-                    pct = w.get("pct")
-                    if pct is None:
-                        continue
-                    lbl = "5-часового окна" if m == "300" else "недельного окна"
-                    if pct >= 100 and alerts.get(f"full_{m}") != w.get("resets_at"):
-                        alerts[f"full_{m}"] = w.get("resets_at") or "1"
-                        self._notice_async(f"🔴 Antigravity: лимит {lbl} исчерпан (100%). Сброс: {_fmt_reset_iso(w.get('resets_at'))}.")
-                        changed = True
-                    elif pct < LIM_CLEAR and alerts.get(f"full_{m}"):
-                        alerts.pop(f"full_{m}", None)
-                        self._notice_async(f"🟢 Antigravity: лимит {lbl} снова доступен ({pct:.0f}%).")
-                        changed = True
-                    elif LIM_WARN <= pct < 100 and not alerts.get(f"warn_{m}"):
-                        alerts[f"warn_{m}"] = True
-                        self._notice_async(f"⚠️ Antigravity: использовано {pct:.0f}% {lbl}.")
-                        changed = True
-                    elif pct < LIM_CLEAR and alerts.get(f"warn_{m}"):
-                        alerts.pop(f"warn_{m}", None)
-                        changed = True
+                old_alerts = _load_state().get("alerts") or {}
+                alerts = dict(old_alerts)
+                messages = _quota_alerts(acc, alerts, time.time())
 
                 sub_d = cc_agy.parse_sub_date(acc.get("sub_until"))
                 if sub_d:
@@ -1355,14 +1352,14 @@ class Bridge:
                         k = f"sub_{sub_d.isoformat()}_{step}"
                         if left <= step and not alerts.get(k):
                             alerts[k] = True
-                            self._notice_async(
+                            messages.append(
                                 f"📅 Antigravity: подписка заканчивается {sub_d.strftime('%d.%m.%Y')} ({_plural_days(left)})."
                             )
-                            changed = True
                             break
-                if changed:
-                    st["alerts"] = alerts
-                    _save_state(st)
+                if alerts != old_alerts:
+                    _update_state(alerts=alerts)
+                for message in messages:
+                    self._notice_async(message)
             except Exception:
                 pass
 

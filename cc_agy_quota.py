@@ -96,7 +96,8 @@ class Guard:
             return list((self.state.get("last_pause") or {}).get("windows") or [])
 
     def fallback(self, value, override=False):
-        previous = self.state.get("last_pause") or {}
+        with self.lock:
+            previous = self.state.get("last_pause") or {}
         if previous.get("resume_at") and time.time() > previous["resume_at"] + 120:
             return dict(active=False, expired=True)
         if previous.get("active") and (not override or previous.get("hard")):
@@ -144,14 +145,14 @@ class Guard:
                 now_ts = time.time()
                 last_n = float(self.state.get("last_pause_notice_at") or 0)
                 self.state["notified"] = True
-                if not was and self.bridge is not None and not getattr(self.bridge, "limit_held", None):
-                    if now_ts - last_n >= 300:
-                        kind_txt = "достигнут лимит 100%" if pause.get("hard") else "достигнут порог лимита"
-                        self.bridge._notice_async(
-                            f"⏸ Antigravity: {kind_txt}. Работа приостановлена, беседа сохранена. "
-                            "Новые сообщения копятся в очереди до сброса окна или отключения паузы."
-                        )
-                        self.state["last_pause_notice_at"] = now_ts
+                # The bridge reports hard limits per window, once per exhaustion.
+                if not was and not pause.get("hard") and self.bridge is not None and now_ts - last_n >= 300:
+                    self.bridge._notice_async(
+                        "⏸ Antigravity: достигнут порог лимита. Работа приостановлена, беседа сохранена. "
+                        "Новые сообщения копятся в очереди до сброса окна или отключения паузы."
+                    )
+                    self.state["last_pause_notice_at"] = now_ts
+                    self.state["pause_notice_sent"] = True
                 self._save()
                 if self.bridge is not None:
                     self.bridge.limit_held = pause.get("resume_at") or True
@@ -179,12 +180,15 @@ class Guard:
                     pass
             self.marker.unlink(missing_ok=True)
             self.grace.unlink(missing_ok=True)
-            if self.state:
-                self.state = {}
+            announced = self.state.get("pause_notice_sent") or (self.state.get("last_pause") or {}).get("hard")
+            last_notice = self.state.get("last_pause_notice_at")
+            retained = {"last_pause_notice_at": last_notice} if last_notice else {}
+            if self.state != retained:
+                self.state = retained
                 self._save()
             if self.bridge is not None:
                 self.bridge.limit_held = None
-                if was:
+                if was and announced:
                     self.bridge._notice_async(
                         "▶ Antigravity: пауза по лимитам снята. Работа и очередь продолжаются в той же беседе."
                     )

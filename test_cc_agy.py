@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -150,12 +151,108 @@ class TestAgyLimitsAndOverride(unittest.TestCase):
         res2 = guard.fallback({"active": False, "unknown": True}, override=False)
         self.assertFalse(res2["active"])
 
+    def test_public_status_can_run_during_guard_tick(self):
+        limits = cc_agy_limits.AccountLimits(self.tmp, cc_agy, None, "/bin/true")
+        limits.quota = guard = cc_agy_quota.Guard(self.tmp, limits, None, None)
+        entered_public = threading.Event()
+        locked_guard = threading.Event()
+        original_pause = limits.limit_pause
+        results = []
+
+        def limit_pause(now=None):
+            if threading.current_thread().name == "public-status":
+                entered_public.set()
+                if not locked_guard.wait(2):
+                    raise TimeoutError("quota guard did not acquire its lock")
+            return original_pause(now)
+
+        def run_tick():
+            with guard.lock:
+                locked_guard.set()
+                if entered_public.wait(2):
+                    guard.tick()
+                    results.append("tick")
+
+        limits.limit_pause = limit_pause
+        request = threading.Thread(target=lambda: results.append(limits.public()["ok"]),
+                                   name="public-status", daemon=True)
+        ticker = threading.Thread(target=run_tick, daemon=True)
+        request.start()
+        ticker.start()
+        request.join(3)
+        ticker.join(3)
+        self.assertCountEqual(results, [True, "tick"])
+
+    def test_soft_pause_cooldown_survives_resume_and_restart(self):
+        limits = mock.Mock(state={})
+        bridge = mock.Mock(limit_held=None)
+        with mock.patch.object(cc_agy_quota.time, "time", return_value=1000) as clock:
+            guard = cc_agy_quota.Guard(self.tmp, limits, None, bridge)
+            limits.limit_pause.return_value = {"active": True, "hard": False}
+            guard.tick()
+            limits.limit_pause.return_value = {"active": False}
+            clock.return_value = 1005
+            guard.tick()
+            clock.return_value = 1021
+            guard.tick()
+            self.assertEqual(bridge._notice_async.call_count, 2)
+
+            guard = cc_agy_quota.Guard(self.tmp, limits, None, bridge)
+            limits.limit_pause.return_value = {"active": True, "hard": False}
+            clock.return_value = 1026
+            guard.tick()
+            limits.limit_pause.return_value = {"active": False}
+            clock.return_value = 1031
+            guard.tick()
+            clock.return_value = 1047
+            guard.tick()
+            self.assertEqual(bridge._notice_async.call_count, 2)
+
+    def test_hard_pause_notification_is_left_to_bridge(self):
+        limits = mock.Mock(state={})
+        bridge = mock.Mock(limit_held=None)
+        limits.limit_pause.return_value = {"active": True, "hard": True}
+        guard = cc_agy_quota.Guard(self.tmp, limits, None, bridge)
+        guard.tick()
+        self.assertTrue(bridge.limit_held)
+        bridge._notice_async.assert_not_called()
+
 
 class TestAgyBridgeAndUI(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="test-agy-br-")
         self.orig_base = cc_agy_bridge.BASE
         cc_agy_bridge.BASE = self.tmp
+
+    def test_hard_alert_latches_until_fresh_recovery(self):
+        now = time.time()
+        window = {"mins": 10080, "pct": 100}
+        account = {"ts": now, "windows": [window]}
+        alerts = {}
+        notify = lambda: cc_agy_bridge._quota_alerts(account, alerts, now)
+        self.assertEqual(len(notify()), 1)
+        self.assertEqual(notify(), [])
+        window["resets_at"] = "2026-12-05T06:27:52Z"
+        self.assertEqual(notify(), [])
+        window["resets_at"] = "2026-12-05T06:28:10Z"
+        self.assertEqual(notify(), [])
+        window["pct"] = 70
+        account["stale"] = True
+        self.assertEqual(notify(), [])
+        self.assertTrue(alerts["full_10080"])
+        account["stale"] = False
+        self.assertEqual(notify(), [])
+        self.assertNotIn("full_10080", alerts)
+        window["pct"] = 100
+        self.assertEqual(len(notify()), 1)
+
+    def test_bridge_state_writers_preserve_each_others_fields(self):
+        cc_agy_bridge._update_state(offset=125, last_error="")
+        cc_agy_bridge._update_state(alerts={"full_10080": True})
+        cc_agy_bridge._update_state(offset=126)
+        state = cc_agy_bridge._load_state()
+        self.assertEqual(state["offset"], 126)
+        self.assertEqual(state["alerts"], {"full_10080": True})
 
     def tearDown(self):
         cc_agy_bridge.BASE = self.orig_base
@@ -235,7 +332,8 @@ class TestAgyBridgeAndUI(unittest.TestCase):
         self.assertTrue(ins["ok"])
         self.assertIn("installed", ins)
         self.assertIn("state", ins)
-        lg = cc_agy.login_status()
+        with mock.patch.object(cc_agy, "OAUTH_TOKEN_PATH", Path(self.tmp) / "token"):
+            lg = cc_agy.login_status()
         self.assertTrue(lg["ok"])
         self.assertIn("signed_in", lg)
         ok, _ = cc_agy.login_submit("")
