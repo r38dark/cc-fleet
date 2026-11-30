@@ -39,9 +39,9 @@ def install(ns):
     quota = cc_agy_quota.Guard(base, limits, cc_agy_console, cc_agy_bridge.BRIDGE)
     limits.quota = quota
 
-    cc_agy_console.QUOTA_PAUSE = limits.limit_pause
+    cc_agy_console.QUOTA_PAUSE = limits.dispatch_pause
     cc_agy_console.QUOTA_ENQUEUE = cc_agy_bridge.BRIDGE.enqueue_console
-    cc_agy_bridge.LIMIT_PAUSE = limits.limit_pause
+    cc_agy_bridge.LIMIT_PAUSE = limits.dispatch_pause
     cc_agy_bridge.LIMIT_PUBLIC = limits.public
     cc_agy_bridge.LIMIT_CONFIGURE = limits.configure
 
@@ -136,7 +136,7 @@ def install(ns):
             if not inputs.locks["agy"].acquire(blocking=False):
                 return False, "Предыдущий ввод в Antigravity ещё отправляется."
             try:
-                if limits.limit_pause().get("active"):
+                if limits.dispatch_pause().get("active"):
                     return cc_agy_bridge.BRIDGE.enqueue_console(text.strip(), request_id)
                 return cc_agy_console.send_input(text, request_id=request_id)
             finally:

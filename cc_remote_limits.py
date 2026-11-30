@@ -4,6 +4,7 @@ import threading
 
 import cc_remote as R
 import cc_avail
+import cc_quota_alerts as quota_alerts
 
 STATE_FILE = R.BASE + "/remote_limit_guard.json"
 _deployed = {}
@@ -101,21 +102,41 @@ def tick(ns):
         previous = state.get(mid) or {}
         held = bool(enabled and info.get("applied") and info.get("ready", True) and info.get("blocked"))
         current = {k: info[k] for k in ("configured", "applied", "ready", "waiting", "reasons", "resume_at", "running") if k in info}
-        current.update(enabled=enabled, blocked=held, ts=time.time(), notified_blocked=bool(previous.get("notified_blocked")))
+        now = time.time()
+        fresh = info.get("sample_fresh",
+                         row.get("online") and quota_alerts.valid_sample(row, now, max_age=900))
+        hard = info.get("hard", any(
+            quota_alerts.valid_pct((row.get(key) or {}).get("pct")) and row[key]["pct"] >= 100
+            for key in ("five_hour", "seven_day")))
+        numeric_alerts = ns["cfg"]().get("limit_alerts") is not False
+        current.update(enabled=enabled, blocked=held, ts=now,
+                       notified_blocked=bool(previous.get("notified_blocked")),
+                       last_pause_notice_at=previous.get("last_pause_notice_at", 0))
+        hard_seen = bool(previous.get("hard_seen") or (held and hard and numeric_alerts))
+        current["hard_seen"] = hard_seen
         state[mid] = current
-        # Pausing is a separate preference from percentage warnings.
-        if ns["cfg"]().get("pause_notify", True):
+        # Let the common window monitor report hard exhaustion.
+        if enabled and ns["cfg"]().get("pause_notify", True):
             label = member.get("label") or mid
-            if held and not current["notified_blocked"]:
+            if held and fresh and not hard_seen and not current["notified_blocked"] and (
+                    now - current["last_pause_notice_at"] >= quota_alerts.PAUSE_NOTICE_COOLDOWN):
                 reasons = "; ".join(info.get("reasons") or [])
                 delivered = ns["tg_notify"]("⏸ Claude (%s): пауза по лимитам. %s. Новые действия ждут сброса; беседа сохранена." % (label, reasons))
                 current["notified_blocked"] = delivered is not False
-            elif current["notified_blocked"] and not held and enabled and info.get("applied"):
-                delivered = ns["tg_notify"]("▶ Claude (%s): лимит снова доступен, пауза снята. Ожидавшие действия могут продолжиться в той же беседе." % label)
-                if delivered is not False:
-                    current["notified_blocked"] = False
+                if current["notified_blocked"]:
+                    current["last_pause_notice_at"] = now
+            elif not held and info.get("applied") and info.get("ready", True) and fresh and (hard_seen or current["notified_blocked"]):
+                pending = previous.get("resume_pending_since", now)
+                current["resume_pending_since"] = pending
+                if now - pending >= quota_alerts.RESUME_DELAY:
+                    delivered = True
+                    if current["notified_blocked"] and not hard_seen:
+                        delivered = ns["tg_notify"]("▶ Claude (%s): лимит снова доступен, пауза снята. Ожидавшие действия могут продолжиться в той же беседе." % label)
+                    if delivered is not False:
+                        current.update(notified_blocked=False, hard_seen=False)
+                        current.pop("resume_pending_since")
         if not enabled:
-            current["notified_blocked"] = False
+            current.update(notified_blocked=False, hard_seen=False)
     R.jsave(STATE_FILE, state)
 
 

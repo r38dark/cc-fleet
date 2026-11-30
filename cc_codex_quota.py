@@ -1,4 +1,5 @@
 """Own-quota pause of the existing native Codex process; profiles and sessions stay intact."""
+import datetime
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,8 @@ import signal
 import tempfile
 import threading
 import time
+
+import cc_quota_alerts
 
 
 def atomic(path, value):
@@ -51,6 +54,24 @@ def processes(root):
     return result
 
 
+def local_reset_time(ts):
+    """Метка времени → «02:00» (сегодня) или «06.11 02:00»."""
+    try:
+        d = datetime.datetime.fromtimestamp(float(ts)).astimezone()
+    except Exception:
+        return ""
+    return d.strftime("%H:%M") if d.date() == datetime.datetime.now().astimezone().date() else d.strftime("%d.%m %H:%M")
+
+
+def limit_hold_text(lp, queued):
+    """Одно сообщение на эпизод паузы Codex по лимитам: что исчерпано, когда сброс, что с очередью."""
+    wins = ", ".join("окно " + n for n in lp.get("window_names") or []) or "сервис сообщил о лимите"
+    at = local_reset_time(lp["resume_at"]) if lp.get("resume_at") else ""
+    return (f"⏸ Codex на паузе по лимитам: {wins}" + (f", сброс в {at}" if at else "") + ". "
+            + (f"сообщения ждут в очереди ({queued}) и уйдут сами после сброса." if queued else "новые сообщения подождут в очереди и уйдут сами после сброса.")
+            + " /stop — очистить очередь.")
+
+
 class Guard:
     def __init__(self, base, rotation, console, bridge):
         self.base=Path(base);self.rotation=rotation;self.console=console;self.bridge=bridge
@@ -58,10 +79,17 @@ class Guard:
         self.marker=self.base/'profile_runtime/codex-quota-paused.json'
         self.grace=self.base/'profile_runtime/codex-quota-grace.json'
         self.state=read(self.path,{}) or {};self.lock=threading.RLock();self.finishing=False
-        if self.state.get('notified'):self.bridge.limit_held=(self.state.get('last_pause') or {}).get('resume_at') or True
+    def active_windows(self):
+        with self.lock:
+            return list((self.state.get('last_pause') or {}).get('windows') or []) if self.state.get('notified') else []
+
+    def input_pause(self, pause):
+        with self.lock:
+            return cc_quota_alerts.input_pause(pause, self.state)
 
     def fallback(self, value, override=False):
-        previous=self.state.get('last_pause') or {}
+        with self.lock:
+            previous=self.state.get('last_pause') or {}
         if previous.get('resume_at') and time.time()>previous['resume_at']+120:
             return dict(active=False,expired=True)
         if previous.get('active') and (not override or previous.get('hard')):
@@ -83,6 +111,9 @@ class Guard:
             was=bool(self.state.get('notified'))
             self.finishing=False
             if pause.get('active'):
+                self.state.pop('resume_pending_since', None)
+                if pause.get('hard'):
+                    self.state['hard_seen'] = True
                 self.state['last_pause']={k:v for k,v in pause.items() if k not in ('label','resume_label','accounts')}
                 if self._grace():
                     self.finishing=True;self._save();return
@@ -93,12 +124,26 @@ class Guard:
                         try:
                             if same(row):os.kill(row['pid'],signal.SIGSTOP)
                         except ProcessLookupError:pass
-                self.state['notified']=True;self._save()
-                if not was and not getattr(self.bridge,'limit_held',None):
-                    self.bridge._notice_async('⏸ Codex: достигнут порог лимита. Работа приостановлена, беседа и Full сохранены. Новые задания копятся до сброса или ручного отключения паузы.')
-                self.bridge.limit_held=pause.get('resume_at') or True
+                now = time.time()
+                last_notice = self.state.get('last_pause_notice_at') or 0
+                self.state['notified'] = True
+                if not was and not pause.get('hard') and now - last_notice >= cc_quota_alerts.PAUSE_NOTICE_COOLDOWN:
+                    self.state.update(pause_notice_sent=True, last_pause_notice_at=now)
+                    self._save()
+                    self.bridge._notice_async(limit_hold_text(pause, len(self.bridge.inputs)))
+                else:
+                    self._save()
                 return
             if pause.get('unknown'):return
+            override = bool(getattr(self.rotation, 'state', {}).get('pause_override'))
+            if was and not (override or pause.get('disconnected')):
+                now = time.time()
+                if 'resume_pending_since' not in self.state:
+                    self.state['resume_pending_since'] = now
+                    self._save()
+                    return
+                if now - self.state['resume_pending_since'] < cc_quota_alerts.RESUME_DELAY:
+                    return
             # Another owner can still hold the same process (the profile pause).
             profile_rows=read(self.base/'profile_runtime/codex-paused.json',[]) or []
             for row in rows:
@@ -107,10 +152,14 @@ class Guard:
                     if same(row) and not owned_elsewhere and not self.console.PAUSED():os.kill(row['pid'],signal.SIGCONT)
                 except ProcessLookupError:pass
             self.marker.unlink(missing_ok=True);self.grace.unlink(missing_ok=True)
-            if self.state:
-                self.state={};self._save()
-            self.bridge.limit_held=None
-            if was:self.bridge._notice_async('▶ Codex: пауза по лимитам снята. Работа и очередь продолжаются в той же беседе.')
+            announce = self.state.get('pause_notice_sent') and not self.state.get('hard_seen')
+            last_notice = self.state.get('last_pause_notice_at')
+            retained = {'last_pause_notice_at': last_notice} if last_notice else {}
+            if self.state != retained:
+                self.state = retained
+                self._save()
+            if was and announce and not pause.get('disconnected'):
+                self.bridge._notice_async('▶ Codex: пауза по лимитам снята. Работа и очередь продолжаются в той же беседе.')
 
     def public(self):
         rows=read(self.marker,[]) or []

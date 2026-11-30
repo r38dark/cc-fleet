@@ -17,10 +17,11 @@ import cc_remote
 import cc_lock
 import cc_disconnect
 import cc_poll
+import cc_quota_alerts as quota_alerts
 import cc_update
 import pexpect
 
-VERSION = "2.1.12"  # равна версии релиза; cc_update сверяет её с манифестом перед заменой файлов
+VERSION = "2.1.13"  # равна версии релиза; cc_update сверяет её с манифестом перед заменой файлов
 
 # BASE/PROFILES переопределяемы через env только для изолированного тестирования
 # инсталлятора (install.sh их не трогает — на реальном сервере это фиксированные пути,
@@ -2264,40 +2265,30 @@ def _pause_mod():
     return pause_ctl
 
 
-def _week_key(sd):
-    # ключ недели аккаунта — время её сброса (resets_at плавает на доли секунды, поэтому число, не строка)
-    try:
-        from datetime import datetime
-        return datetime.fromisoformat(sd["resets_at"]).timestamp()
-    except Exception:
-        return 0
-
-
 def _week_cap_warn(snap):
     name = snap.get("active")
     row = (snap.get("accounts") or {}).get(name, {})
     week = row.get("seven_day") or {}
     pct = week.get("pct")
     cap = cfg().get("weekly_cap", 99)
-    if row.get("error") or row.get("plan") == "free" or pct is None:
-        return
+    if not quota_alerts.valid_sample(row) or row.get("plan") == "free" or not quota_alerts.valid_pct(pct):
+        return []
     state = jload(STATE, {})
     warned = state.setdefault("week_warned", {})
-    if pct < cap:
+    if pct < cap - quota_alerts.SOFT_MARGIN:
         if name in warned:
             warned.pop(name)
             jsave(STATE, state)
-        return
-    key = _week_key(week)
-    if name in warned and abs(warned[name] - key) < 6 * 3600:
-        return
-    warned[name] = key
+        return []
+    config = cfg()
+    if pct < cap or pct >= 100 or name in warned:
+        return []
+    warned[name] = True
     jsave(STATE, state)
+    if config.get("weekly_pause") and config.get("pause_notify", True) and not _pause_mod().notice_claim("week"):
+        return []
     suffix = f" Сброс {_local_dhm(week['resets_at'])}." if week.get("resets_at") else ""
-    tg_notify(f"⚠️ Claude: недельный лимит {round(pct)}% (порог {cap:g}%)." + suffix)
-
-
-LIM_WARN, LIM_CLEAR = 90, 80
+    return [f"⚠️ Claude: недельный лимит {round(pct)}% (порог {cap:g}%)." + suffix]
 
 
 def _lim_at(iso):
@@ -2325,45 +2316,49 @@ def claude_limit_alerts(accs, prev, hush=()):
     prev = {n: dict(v) for n, v in (prev or {}).items() if n in accs}
     out, multi = [], len(accs) > 1
     for n, row in sorted(accs.items()):
-        if row.get("error") or row.get("plan") == "free":
+        if not quota_alerts.valid_sample(row) or row.get("plan") == "free":
             continue
         mem, who = prev.setdefault(n, {}), (" (%s)" % (row.get("limit_label") or n) if multi else "")
         for key, nm in (("five_hour", "5 ч"), ("seven_day", "неделя")):
             w = row.get(key) or {}
             pct = w.get("pct")
-            if pct is None:
+            previous = int(mem.get(key, 0))
+            event, level = quota_alerts.window_event(pct, previous)
+            if level != previous:
+                mem[key] = level
+            if event is None:
                 continue
-            old = int(mem.get(key, 0))
-            lvl = 100 if pct >= 100 else LIM_WARN if pct >= LIM_WARN else 0
             at = _lim_at(w["resets_at"]) if w.get("resets_at") else ""
             tail = f" Сбросится в {at}." if at else ""
-            if lvl > old:
-                if not (lvl < 100 and key in hush and not n.startswith("remote:")):
-                    out.append(f"⚠ Лимит Claude{who} исчерпан: окно {nm}.{tail}" if lvl == 100 else
-                               f"⚠ Лимит Claude{who}: окно {nm} израсходовано на {round(pct)}%.{tail}")
-                mem[key] = lvl
-            elif old == 100 and lvl < 100:
+            if event == "exhausted":
+                out.append(f"⚠ Лимит Claude{who} исчерпан: окно {nm}.{tail}")
+            elif event == "warning" and (key not in hush or n.startswith("remote:")):
+                out.append(f"⚠ Лимит Claude{who}: окно {nm} израсходовано на {round(pct)}%.{tail}")
+            elif event == "recovered":
                 out.append(f"✅ Лимит Claude{who} снова доступен: окно {nm}, занято {round(pct)}%.")
-                mem[key] = lvl
-            elif lvl < old and pct < LIM_CLEAR:
-                mem[key] = lvl  # спад ниже гистерезиса — порог взведён заново, сообщать не о чем
     return out, prev
 
 
-def _claude_limit_tick(snap):
-    """Сверить лимиты Claude после опроса и написать в Telegram о новом пороге (config «limit_alerts»: false — выкл.)."""
+def _claude_limit_messages(snap, extra_hush=()):
+    """Persist the new thresholds before returning notifications for delivery."""
     if cfg().get("limit_alerts") is False:
-        return
+        return []
     accs = dict(snap.get("accounts") or {})
+    if snap.get("ts") and time.time() - snap["ts"] > 900:
+        accs = {name: dict(row, stale=True) for name, row in accs.items()}
     # Remote accounts must participate even when automatic transfers are off.
-    for mid, row in cc_remote.cached().items():
-        error = row.get("error") or ("offline" if not row.get("online") else "stale" if time.time() - float(row.get("ts") or 0) >= 600 else "")
-        accs["remote:" + mid] = dict(row, error=error, limit_label=(getattr(cc_remote, "members", lambda: {})().get(mid) or {}).get("label") or mid)
+    cached = cc_remote.cached()
+    members = cc_remote.members()
+    for mid in cached.keys() | members.keys():
+        row = cached.get(mid) or {}
+        error = row.get("error") or ("stale" if not row.get("online") or
+                                   not quota_alerts.valid_sample(row, time.time(), max_age=600) else "")
+        accs["remote:" + mid] = dict(row, error=error, limit_label=(members.get(mid) or {}).get("label") or mid)
     if not accs:
-        return
+        return []
     st = jload(STATE, {})
     first = "limit_alerts" not in st
-    hush = set()  # про этот лимит уже написала пауза или «некуда» балансера — второе «⚠ Лимит Claude» было бы тем же самым
+    hush = set(extra_hush)  # про этот лимит уже написала пауза или сам недельный порог
     try:
         pc = _pause_mod()
         if pc.notice_fresh("hard"):
@@ -2374,21 +2369,29 @@ def _claude_limit_tick(snap):
         pass
     msgs, st["limit_alerts"] = claude_limit_alerts(accs, st.get("limit_alerts"), hush)
     jsave(STATE, st)
-    if first:
-        return  # первый запуск: запоминаем текущие пороги молча — не пишем о том, что было до установки
-    for m in msgs:
-        tg_notify(m)
+    return [] if first else msgs  # первый запуск запоминает уже достигнутые пороги молча.
+
+
+def _claude_limit_tick(snap, include_week_cap=False):
+    # State updates serialize with collect(), but Telegram never runs under the HTTP/collector lock.
+    with lock:
+        if snap.get("ts"):
+            latest = jload(SNAPSHOT, {}) or {}
+            if (latest.get("ts") or 0) >= snap["ts"]:
+                snap = latest
+        config = cfg()
+        active = (snap.get("accounts") or {}).get(snap.get("active")) or {}
+        fresh = not snap.get("ts") or quota_alerts.valid_sample(snap, time.time(), max_age=900)
+        if include_week_cap and fresh and quota_alerts.valid_sample(active) and active.get("plan") != "free":
+            _pause_mod().notice_rearm(active, config.get("threshold") or 90, config.get("weekly_cap", 99))
+        messages = _week_cap_warn(snap) if include_week_cap and fresh else []
+        messages += _claude_limit_messages(snap, extra_hush=("seven_day",) if messages else ())
+    for message in messages:
+        tg_notify(message)
 
 
 def notify_claude_limits(snap):
-    try:
-        _week_cap_warn(snap)
-    except Exception as e:
-        print(f"week cap warn fail: {e}", flush=True)
-    try:
-        _claude_limit_tick(snap)
-    except Exception as e:
-        print(f"limit alerts fail: {e}", flush=True)
+    _claude_limit_tick(snap, include_week_cap=True)
 
 
 def poll_loop():
@@ -2398,7 +2401,7 @@ def poll_loop():
             with lock:
                 # 429-паузы — по аккаунтам, внутри collect(); здесь опрашиваем всегда
                 snap = collect(force=True)
-                notify_claude_limits(snap)
+            notify_claude_limits(snap)
         except Exception as e:
             print(f"poll fail: {e}", flush=True)
         try:
@@ -7592,8 +7595,7 @@ def _remote_loop():
             cc_remote.refresh_all()
             import cc_remote_limits
             cc_remote_limits.tick(globals())
-            with lock:
-                _claude_limit_tick(jload(SNAPSHOT, {}))
+            _claude_limit_tick(jload(SNAPSHOT, {}))
         except Exception as e:
             print("remote: ошибка опроса", type(e).__name__, flush=True)
         time.sleep(30)

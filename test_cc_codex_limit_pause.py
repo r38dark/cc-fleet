@@ -43,17 +43,14 @@ class TestBridge(unittest.TestCase):
         self.b = br.Bridge(); self.sent = []
         self.b._notice_async = self.sent.append
 
-    def test_hold_once_and_resume(self):
+    def test_queue_does_not_duplicate_guard_notifications(self):
         lp = {'active': True, 'window_names': ['неделя'], 'resume_at': time.time() + 3600, 'label': 'A', 'multi': False}
         with mock.patch.object(br, 'LIMIT_PAUSE', return_value=lp):
             self.b.inputs.reserve('text', {}, 'привет')
             self.assertTrue(self.b._limit_hold()); self.assertTrue(self.b._limit_hold())
-        self.assertEqual(len(self.sent), 1)
-        self.assertIn('⏸ Codex на паузе по лимитам: окно неделя, сброс в', self.sent[0]); self.assertIn('(1)', self.sent[0])
         with mock.patch.object(br, 'LIMIT_PAUSE', return_value={'active': False}):
             self.assertFalse(self.b._limit_hold()); self.assertFalse(self.b._limit_hold())
-        self.assertEqual(self.sent[1], '▶️ Codex: лимит снова доступен — отправляю сообщения из очереди (1).')
-        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(self.sent, [])
 
     def test_broken_gate_does_not_block(self):
         with mock.patch.object(br, 'LIMIT_PAUSE', side_effect=RuntimeError('x')):

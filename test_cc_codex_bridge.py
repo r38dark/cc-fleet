@@ -1212,6 +1212,17 @@ class LimitAlerts(Base):
         self.assertEqual(len(msgs), 1)
         self.assertIn("неделя", msgs[0])
 
+    def test_exhausted_window_survives_noise_and_rearms_after_recovery(self):
+        messages, state = br.limit_alerts(self.acc(p7=100), {})
+        self.assertEqual(len(messages), 1)
+        for sample in (self.acc(p7=99), self.acc(p7=0, stale=True), self.acc(p7=100)):
+            messages, state = br.limit_alerts(sample, state)
+            self.assertEqual(messages, [])
+            self.assertEqual(state["w10080"], 100)
+        messages, state = br.limit_alerts(self.acc(p7=0), state)
+        self.assertIn("снова доступен", messages[0])
+        self.assertIn("исчерпан", br.limit_alerts(self.acc(p7=100), state)[0][0])
+
     def test_hysteresis_no_flapping_around_threshold(self):
         _, st = br.limit_alerts(self.acc(p5=91), {})
         for p in (88, 91, 85, 92):

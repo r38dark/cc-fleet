@@ -244,10 +244,10 @@ def install(ns):
     ns['CODEX_LIMITS'] = rotation
     import cc_codex_quota
     rotation.quota=cc_codex_quota.Guard(ns['BASE'],rotation,console,bridge.BRIDGE)
-    bridge.LIMIT_PAUSE = rotation.limit_pause  # очередь моста ждёт сброса, если лимит исчерпан и переключаться некуда
+    bridge.LIMIT_PAUSE = rotation.dispatch_pause  # очередь открывается после фактического снятия паузы
     bridge.INPUT_QUEUE_PATH=os.path.join(ns['BASE'],'codex_input_queue.json')
     if hasattr(bridge.BRIDGE.inputs,'attach_journal'):bridge.BRIDGE.inputs.attach_journal(bridge.INPUT_QUEUE_PATH)
-    console.QUOTA_PAUSE=rotation.limit_pause
+    console.QUOTA_PAUSE=rotation.dispatch_pause
     console.QUOTA_ENQUEUE=bridge.BRIDGE.enqueue_console
     import cc_profiles
     profiles = cc_profiles.bind(ns, inputs)

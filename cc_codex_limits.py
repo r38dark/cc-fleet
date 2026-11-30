@@ -7,6 +7,8 @@ import threading
 import time
 from pathlib import Path
 
+from cc_quota_alerts import SOFT_MARGIN
+
 
 WIN_NAMES = {300: '5 ч', 10080: 'неделя'}
 BAD = ('error', 'stale', 'login_required', 'lapsed', 'loading')
@@ -32,12 +34,14 @@ def real_limit(account):
     return True, (max(ts) if ts else None), [w.get('mins') for w in full if w.get('mins')]
 
 
-def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None, grace=120):
+def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None, grace=120, held_windows=()):
     """Окна, которые удерживают аккаунт по выбранным порогам; override не обходит100%."""
     now = time.time() if now is None else now
     held=[];expired=False
     for w in account.get('windows') or []:
         m=w.get('mins');pct=w.get('pct');cap=100 if override else threshold if m==300 else weekly_cap if m==10080 else 100
+        if not override and cap < 100 and m in held_windows:
+            cap -= SOFT_MARGIN
         if not isinstance(pct,(int,float)) or not math.isfinite(pct) or pct<cap:continue
         until=_iso_ts(w.get('resets_at'))
         if until is not None and now>until+grace:expired=True;continue
@@ -46,13 +50,13 @@ def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None,
     return held,reported,expired
 
 
-def limit_pause_state(accounts, active, now=None, grace=120, threshold=90, weekly_cap=99, override=False):
+def limit_pause_state(accounts, active, now=None, grace=120, threshold=90, weekly_cap=99, override=False, held_windows=()):
     """Собственная квота Codex действует и при единственном аккаунте."""
     now = time.time() if now is None else now
     cur = next((a for a in accounts if a.get('slot') == active), None)
     if not cur or any(cur.get(k) for k in BAD) or not cur.get('ts') or now-cur['ts']>180:
         return {'active':False,'unknown':True}
-    held,reported,expired=policy_limit(cur,threshold,weekly_cap,override,now,grace)
+    held,reported,expired=policy_limit(cur,threshold,weekly_cap,override,now,grace,held_windows)
     if not held and not reported:return {'active':False,'expired':expired,'override':override}
     mins=sorted({w['mins'] for w,_ in held if isinstance(w.get('mins'),int) and w['mins']>0})
     until=max(t for _,t in held) if held and all(t is not None for _,t in held) else None
@@ -216,18 +220,21 @@ class AccountLimits:
     def public(self):
         active = self.active()
         settings = self.console.active_settings() if self.console._pid() else {}
+        pending = self.console._meta().get('pending_settings') or {}
         with self.lock:
-            pending = self.console._meta().get('pending_settings') or {}
             message = self.message
             if pending:
                 message = 'Модель '+str(pending.get('model') or 'по умолчанию')+' сохранена; ждём завершения текущего ответа.'
-            return {'ok': True, 'active': active,
+            result = {'ok': True, 'active': active,
                     'threshold': self.state['threshold'], 'weekly_cap': self.state['weekly_cap'],
                     'message': message, 'last_error': self.last_error, 'updated': self.updated,
                     'model': settings.get('model'), 'effort': settings.get('effort'),
-                    'pending_model': pending.get('model'),
-                    'limit_pause': self.limit_pause(), 'limit_notice': self.limit_notice(),
-                    'quota':self.quota.public() if getattr(self,'quota',None) else {}}
+                    'pending_model': pending.get('model')}
+        # The quota guard calls into account limits with its own lock held.
+        result['limit_pause'] = self.dispatch_pause()
+        result['limit_notice'] = self.limit_notice()
+        result['quota'] = self.quota.public() if getattr(self, 'quota', None) else {}
+        return result
 
     def limit_pause(self, now=None):
         """Пауза очереди моста. Визуальное предупреждение вычисляется отдельно."""
@@ -246,9 +253,15 @@ class AccountLimits:
                 expired_override=self.state.get('override_until') and (time.time() if now is None else now)>self.state['override_until']+120
                 if self.state.get('override_slot')!=active or expired_override or (cur and not any(cur.get(k) for k in BAD) and not wins and not reported):
                     self.state.update(pause_override=False,override_slot='',override_until=0);self.save();override=False
-        value=limit_pause_state(rows,active,now,threshold=th,weekly_cap=cap,override=override)
         guard=getattr(self,'quota',None)
+        held = guard.active_windows() if guard else ()
+        value=limit_pause_state(rows,active,now,threshold=th,weekly_cap=cap,override=override,held_windows=held)
         return guard.fallback(value,override) if guard and value.get('unknown') else value
+
+    def dispatch_pause(self, now=None):
+        pause = self.limit_pause(now)
+        guard = getattr(self, 'quota', None)
+        return guard.input_pause(pause) if guard else pause
 
     def limit_notice(self, now=None):
         """UI-only warning; the bridge continues to use limit_pause unchanged."""
@@ -257,7 +270,7 @@ class AccountLimits:
         slots.intersection_update({active})
         with self.lock:
             rows = [dict(a) for a in self.accounts if a.get('slot') in slots]
-        pause = self.limit_pause(now)
+        pause = self.dispatch_pause(now)
         notice = limit_notice_state(rows, active, pause, now)
         # A real queue hold must remain visible even if its last usage sample aged out.
         if notice['active']:return dict(notice,hard=True,override=bool(self.state.get('pause_override')),can_override=False)
@@ -271,7 +284,7 @@ class AccountLimits:
         if getattr(self,'quota',None):self.quota.tick()
         if self.suspended():return
         # Профиль/папка/MCP, изменённые во время ответа, применяются и без нового сообщения.
-        if not self.console.busy() and not self.limit_pause().get('active'):
+        if not self.console.busy() and not self.dispatch_pause().get('active'):
             self.console.apply_plan()
     def start(self):
         with self.lock:

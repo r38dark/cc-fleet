@@ -10,9 +10,11 @@
 # Инициативы у Codex нет: он отвечает только на сообщения человека и сам заданий не создаёт.
 import datetime, json, math, os, re, secrets, stat, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
 import cc_codex
+import cc_quota_alerts as quota_alerts
 import queue
 from dataclasses import dataclass
 from cc_input_queue import InputQueue
+from cc_codex_quota import local_reset_time
 
 BASE = os.environ.get("CC_LIMITS_BASE", "/opt/cc-limits")  # cc_limits подставляет свой BASE
 
@@ -59,8 +61,6 @@ TG_TIMEOUT = 10  # длинный опрос getUpdates, секунд
 RUN_TIMEOUT = None  # None — начатый запрос без ограничения времени; число секунд — прежний лимит
 ACK_TIMEOUT = 10 * 60  # Claude должен подтвердить задание за это время
 DONE_TIMEOUT = 6 * 3600  # и сделать после подтверждения
-LIM_WARN = 90  # % использования окна, с которого мост пишет «подходит к лимиту»
-LIM_CLEAR = 80  # ниже этого порог взводится снова (чтобы 89↔91 не слали сообщения по кругу)
 LIM_EVERY = 300  # как часто мост сверяет лимиты, секунд
 SUB_STEPS = (7, 3, 1, 0)  # за сколько дней до конца подписки писать; 0 — закончилась
 WORK_QUEUE_MAX = 20  # сколько сообщений можно ждать за одним выполняющимся запросом
@@ -1246,53 +1246,39 @@ def _win_name(mins):
     return {300: "5 ч", 10080: "неделя"}.get(mins, f"{round((mins or 0) / 60)} ч")
 
 
-def _local_ts(ts):
-    """Метка времени → «02:00» (сегодня) или «06.11 02:00»."""
-    try:
-        d = datetime.datetime.fromtimestamp(float(ts)).astimezone()
-    except Exception:
-        return ""
-    return d.strftime("%H:%M") if d.date() == datetime.datetime.now().astimezone().date() else d.strftime("%d.%m %H:%M")
-
-
-def limit_hold_text(lp, queued):
-    """Одно сообщение на эпизод паузы Codex по лимитам: что исчерпано, когда сброс, что с очередью."""
-    wins = ", ".join("окно " + n for n in lp.get("window_names") or []) or "сервис сообщил о лимите"
-    at = _local_ts(lp["resume_at"]) if lp.get("resume_at") else ""
-    return (f"⏸ Codex на паузе по лимитам: {wins}" + (f", сброс в {at}" if at else "") + ". "
-            + (f"сообщения ждут в очереди ({queued}) и уйдут сами после сброса." if queued else "новые сообщения подождут в очереди и уйдут сами после сброса.")
-            + " /stop — очистить очередь.")
-
-
 def limit_alerts(acc, prev, now=None):
     """Карточка аккаунта Codex + что уже сообщали → (сообщения, новое состояние).
     На каждом пороге — одно сообщение: «подходит» (от LIM_WARN), «исчерпан» (100) и «снова доступен»;
     за SUB_STEPS дней — про конец подписки. Нет цифр (ошибка чтения, нужен вход) — состояние не меняется."""
     prev = dict(prev or {})
-    if acc.get("error") or acc.get("stale") or acc.get("login_required"):
-        return [], prev
     out, now = [], now or datetime.datetime.now(datetime.timezone.utc)
-    wins = [dict(w) for w in acc.get("windows") or [] if w.get("pct") is not None]
+    if not quota_alerts.valid_sample(acc, now.timestamp(), max_age=180 if "ts" in acc else None):
+        return [], prev
+    wins = [dict(w) for w in acc.get("windows") or [] if quota_alerts.valid_pct(w.get("pct"))]
     blocked = bool(acc.get("reached")) or acc.get("usage_allowed") is False
     if blocked and wins and not any(w["pct"] >= 100 for w in wins):
         min(wins, key=lambda w: w.get("mins") or 0)["pct"] = 100  # сервис говорит «лимит», а процент ещё не дорос
+    if blocked and not wins and not prev.get("unspecified_limit"):
+        prev["unspecified_limit"] = True
+        out.append("⚠ Лимит Codex исчерпан. Сервис пока не указал окно и время сброса.")
+    elif not blocked and (acc.get("usage_allowed") is True or any(w["pct"] < quota_alerts.CLEAR for w in wins)):
+        prev.pop("unspecified_limit", None)
     for w in wins:
         key, pct = f"w{w.get('mins')}", w["pct"]
-        old = int(prev.get(key, 0))
-        lvl = 100 if pct >= 100 else LIM_WARN if pct >= LIM_WARN else 0
+        previous = int(prev.get(key, 0))
+        event, level = quota_alerts.window_event(pct, previous)
+        if level != previous:
+            prev[key] = level
+        if event is None:
+            continue
         reset = _local(w.get("resets_at"))
         nm = _win_name(w.get("mins"))
-        if lvl > old:
-            if lvl == 100:
-                out.append(f"⚠ Лимит Codex исчерпан: окно {nm}." + (f" Сбросится в {reset}." if reset else ""))
-            else:
-                out.append(f"⚠ Лимит Codex: окно {nm} израсходовано на {round(pct)}%." + (f" Сбросится в {reset}." if reset else ""))
-            prev[key] = lvl
-        elif old == 100 and lvl < 100:
+        if event == "exhausted":
+            out.append(f"⚠ Лимит Codex исчерпан: окно {nm}." + (f" Сбросится в {reset}." if reset else ""))
+        elif event == "warning":
+            out.append(f"⚠ Лимит Codex: окно {nm} израсходовано на {round(pct)}%." + (f" Сбросится в {reset}." if reset else ""))
+        elif event == "recovered":
             out.append(f"✅ Лимит Codex снова доступен: окно {nm}, занято {round(pct)}%.")
-            prev[key] = lvl
-        elif lvl < old and pct < LIM_CLEAR:
-            prev[key] = lvl  # спад ниже гистерезиса — порог взведён заново, сообщать не о чем
     lapsed = bool(acc.get("lapsed"))
     if lapsed and not prev.get("lapsed"):
         was = (acc.get("paid_plan") or "").capitalize()
@@ -1719,26 +1705,12 @@ class Bridge:
                 pass
 
     def _limit_hold(self):
-        """Пауза Codex по лимитам (как у Claude): → True, пока держим очередь.
-        Одно сообщение на эпизод паузы и одно — когда очередь пошла после сброса."""
+        """Gate the queue. Quota notifications belong to the guard and the window monitor."""
         try:
-            lp = LIMIT_PAUSE() or {}
+            return bool((LIMIT_PAUSE() or {}).get("active"))
         except Exception as e:
-            log(f"limit pause: {type(e).__name__} {e}")
-            lp = {}
-        if lp.get("active"):
-            if not getattr(self, "limit_held", None):
-                self.limit_held = lp.get("resume_at") or True
-                log(f"delivery stage=limit_hold queued={len(self.inputs)} resume_at={lp.get('resume_at')}")
-                self._notice_async(limit_hold_text(lp, len(self.inputs)))
-            return True
-        if getattr(self, "limit_held", None):
-            self.limit_held = None
-            n = len(self.inputs)
-            log(f"delivery stage=limit_resume queued={n}")
-            if n:
-                self._notice_async(f"▶️ Codex: лимит снова доступен — отправляю сообщения из очереди ({n}).")
-        return False
+            log(f"limit pause: {type(e).__name__}")
+            return False
 
     def handle_text(self, text, delivery=None):
         low = text.lower()
@@ -1770,7 +1742,7 @@ class Bridge:
             except Exception:
                 lp = {}
             if lp.get("active"):
-                emg = (emg + "\n" if emg else "") + "⏸ Пауза по лимитам" + (f" до {_local_ts(lp['resume_at'])}" if lp.get("resume_at") else "") + " — сообщения ждут в очереди."
+                emg = (emg + "\n" if emg else "") + "⏸ Пауза по лимитам" + (f" до {local_reset_time(lp['resume_at'])}" if lp.get("resume_at") else "") + " — сообщения ждут в очереди."
             return self.send((emg + "\n" if emg else "") + f"Режим: {mode}\nПесочница: {sb}\nПапка: {cwd}\nВ очереди: {queued}\nПрава заданий Claude (потолок): "
                              f"{RIGHTS_RU[s['task_rights']]}")
         r = _RETRY.match(text)

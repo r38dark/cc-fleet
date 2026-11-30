@@ -6,6 +6,7 @@ The gate is independent of automatic transfers and does not kill the session.
 """
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -66,15 +67,16 @@ def reset_at(value):
 def budget(policy, row, now=None):
     now = time.time() if now is None else now
     reasons, until = [], []
+    hard = False
     if not policy.get("enabled"):
-        return dict(blocked=False, reasons=[], resume_at=0)
+        return dict(blocked=False, hard=False, reasons=[], resume_at=0)
     for key, name, threshold in (
         ("five_hour", "5 ч", 100 if policy.get('override') else float(policy.get("threshold", 90))),
         ("seven_day", "неделя", float(policy.get("weekly_cap", 99)) if policy.get("weekly_pause") and not policy.get('override') else 100),
     ):
         win = row.get(key) or {}
         pct = win.get("pct")
-        if not isinstance(pct, (int, float)) or pct < threshold:
+        if type(pct) not in (int, float) or not math.isfinite(pct) or pct < threshold:
             continue
         reset = reset_at(win.get("resets_at"))
         # Old percentages must never hold an already reset window, including
@@ -82,8 +84,9 @@ def budget(policy, row, now=None):
         if reset and now >= reset + RESET_GRACE:
             continue
         reasons.append("%s: %s%% (порог %s%%)" % (name, round(pct), round(threshold)))
+        hard = hard or pct >= 100
         until.append(reset + RESET_GRACE if reset else 0)
-    return dict(blocked=bool(reasons), reasons=reasons,
+    return dict(blocked=bool(reasons), hard=hard, reasons=reasons,
                 resume_at=max(until) if until and all(until) else 0)
 
 
@@ -107,16 +110,24 @@ def quota(policy, refresh=True):
         if time.time() - checked < interval:
             return row
         save(Path(str(CACHE) + ".check"), {"ts": time.time()})
-        try:
-            result = subprocess.run([sys.executable, str(BASE / "usage.py")], capture_output=True,
-                                    text=True, timeout=12)
-            data = json.loads(result.stdout.strip().splitlines()[-1])
-            if result.returncode == 0 and data.get("ok"):
-                row = row_only(dict(data, ts=time.time(), error="", online=True))
-                save(CACHE, row)
-        except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
-            pass
-    return row
+    # The timestamp reserves the poll for this process. Other hooks can read
+    # the last snapshot while the CLI runs, without waiting on a file lock.
+    try:
+        result = subprocess.run([sys.executable, str(BASE / "usage.py")], capture_output=True,
+                                text=True, timeout=12)
+        data = json.loads(result.stdout.strip().splitlines()[-1])
+        if result.returncode == 0 and data.get("ok"):
+            _store_sample(row_only(dict(data, ts=time.time(), error="", online=True)))
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        pass
+    return effective_row(policy)
+
+
+def _store_sample(row):
+    with open(str(CACHE) + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if float(row["ts"]) >= float(load(CACHE).get("ts") or 0):
+            save(CACHE, row)
 
 
 def install(policy):
@@ -139,9 +150,7 @@ def configure(policy):
     row = row_only(policy.get("row") or {})
     result = install(policy)
     if row.get("ts") and not row.get("error") and row.get("online", True):
-        old = load(CACHE)
-        if float(row["ts"]) >= float(old.get("ts") or 0):
-            save(CACHE, row)
+        _store_sample(row)
     return result
 
 
@@ -169,7 +178,13 @@ def process_id(pid):
 
 def status():
     policy = load(POLICY)
-    state = budget(policy, effective_row(policy))
+    row = effective_row(policy)
+    now = time.time()
+    state = budget(policy, row, now)
+    fresh = row.get("online") and not row.get("error") and 0 <= now - float(row.get("ts") or 0) <= 900
+    state["sample_fresh"] = bool(fresh and all(
+        type((row.get(key) or {}).get("pct")) in (int, float) and math.isfinite(row[key]["pct"])
+        for key in ("five_hour", "seven_day")))
     state.update(version=VERSION, configured=POLICY.exists(), enabled=bool(policy.get("enabled")),
                  waiting=waiters())
     return state

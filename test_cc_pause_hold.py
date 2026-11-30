@@ -32,15 +32,16 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix="ccrp_")
         self.addCleanup(shutil.rmtree, self.d, True)
-        for n in ("pause_ctl.py", "limits_gate.py", "tg_queue.py", "cc_avail.py"):  # пакет в чистой папке: скрипты берут пути от неё
+        for n in ("pause_ctl.py", "limits_gate.py", "tg_queue.py", "cc_avail.py", "cc_quota_alerts.py"):
             shutil.copy(os.path.join(HERE, n), self.d)
         os.makedirs(os.path.join(self.d, "hooks"))
         shutil.copy(os.path.join(HERE, "hooks", "pause_tool_gate.py"), os.path.join(self.d, "hooks"))
-        self.saved = (pc.BASE, pc.STATE, pc.SNAP, pc.CONFIG, pc.CC_STATE, pc.GATE, pc._wake_session, pc._tg, pc._log)
+        self.saved = (pc.BASE, pc.STATE, pc.SNAP, pc.CONFIG, pc.CC_STATE, pc.GATE, pc.NOTICE_FILE, pc._wake_session, pc._tg, pc._log)
         pc.BASE = self.d
         pc.STATE, pc.SNAP, pc.CONFIG = (os.path.join(self.d, n) for n in ("pause_state.json", "snapshot.json", "config.json"))
         pc.CC_STATE = os.path.join(self.d, "state.json")
         pc.GATE = os.path.join(self.d, "limits_gate.py")
+        pc.NOTICE_FILE = os.path.join(self.d, "pause_notice.json")
         self.wakes, self.tgs = [], []
         pc._wake_session = self.wakes.append  # настоящий screen не дёргаем
         pc._tg = lambda text, force=False: self.tgs.append(text)
@@ -48,7 +49,7 @@ class Base(unittest.TestCase):
         self.addCleanup(self.restore)
 
     def restore(self):
-        (pc.BASE, pc.STATE, pc.SNAP, pc.CONFIG, pc.CC_STATE, pc.GATE, pc._wake_session, pc._tg, pc._log) = self.saved
+        (pc.BASE, pc.STATE, pc.SNAP, pc.CONFIG, pc.CC_STATE, pc.GATE, pc.NOTICE_FILE, pc._wake_session, pc._tg, pc._log) = self.saved
 
     def env(self):
         e = {k: v for k, v in os.environ.items() if not k.startswith("CC_LIMITS")}

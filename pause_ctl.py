@@ -41,6 +41,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cc_avail  # noqa: E402
+from cc_quota_alerts import SOFT_MARGIN, valid_pct  # noqa: E402
 
 BASE = os.environ.get("CC_LIMITS_BASE", os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(BASE, "pause_state.json")
@@ -313,16 +314,16 @@ def _tg(text, force=False):
             headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=20).read()
     except Exception as e:
-        _log("телеграм: не отправилось (%s)" % e)
+        _log("телеграм: не отправилось (%s)" % type(e).__name__)
 
 
 NOTICE_FILE = os.path.join(BASE, "pause_notice.json")
-NOTICE_TTL = 900  # сек: столько держится «об этом эпизоде уже написали»
+NOTICE_TTL = 900  # cooldown for automatic resume notices, not the life of a quota episode
+QUOTA_NOTICE_KEYS = ("hard", "week", "weekrisk")
 
 
-def _notice_io(key, now, claim):
-    """Читает (и при claim=True занимает) отметку эпизода key под flock: пауза, балансер и очередь — разные процессы.
-    → True, если отметка свежая (менее NOTICE_TTL назад) и писать не нужно."""
+def _notice_io(key, now, claim=False, clear=False):
+    """All writers use the same inode and lock, including recovery."""
     import fcntl
     fd = os.open(NOTICE_FILE, os.O_RDWR | os.O_CREAT, 0o600)
     try:
@@ -332,9 +333,17 @@ def _notice_io(key, now, claim):
             d = d if isinstance(d, dict) else {}
         except Exception:
             d = {}
-        fresh = 0 <= now - float(d.get(key) or 0) < NOTICE_TTL
-        if claim and not fresh:
+        fresh = key in d and (key in QUOTA_NOTICE_KEYS or 0 <= now - float(d[key]) < NOTICE_TTL)
+        if clear:
+            if not d or (key is not None and key not in d):
+                return fresh
+            if key is None:
+                d.clear()
+            else:
+                d.pop(key, None)
+        elif claim and not fresh:
             d[key] = now
+        if clear or (claim and not fresh):
             os.lseek(fd, 0, os.SEEK_SET)
             os.ftruncate(fd, 0)
             os.write(fd, json.dumps(d).encode())
@@ -360,12 +369,20 @@ def notice_fresh(key, now=None):
         return False
 
 
-def notice_clear():
-    """Эпизод кончился (пауза снята) — следующий снова получит своё сообщение."""
+def notice_clear(key=None):
+    """Re-arm one window, or reset all markers after an explicit manual clear."""
     try:
-        os.remove(NOTICE_FILE)
+        _notice_io(key, _now(), clear=True)
     except OSError:
         pass
+
+
+def notice_rearm(account, threshold, weekly_cap):
+    for key, window, limit in (("hard", "five_hour", threshold), ("week", "seven_day", weekly_cap),
+                               ("weekrisk", "seven_day", weekly_cap)):
+        pct = (account.get(window) or {}).get("pct")
+        if valid_pct(pct) and pct < limit - SOFT_MARGIN:
+            notice_clear(key)
 
 
 def cmd_set(a):
@@ -385,6 +402,9 @@ def cmd_set(a):
             resume_ts = 0.0
     if not resume_ts:
         resume_ts = _now() + 3600  # окна не видно — перепроверим через час
+    current = (ls.get("accounts") or {}).get(ls.get("active")) or {}
+    hard_limit = not ls.get("stale") and any(
+        valid_pct(current.get(k)) and current[k] >= 100 for k in ("pct", "wpct"))
     st = {
         "active": True,
         "since": _now(),
@@ -393,6 +413,7 @@ def cmd_set(a):
         "reason": (_week_reason(ls) if week else ls.get("why") if ls.get("level") == "hard"
                    and not ls.get("stale") else (a.reason or "лимиты сессионного окна")),
         "kind": "week" if week else "session",
+        "hard_limit": hard_limit,
         "note": a.note or "",
         "resume_at": resume_ts,
         "reset_of": who,
@@ -415,7 +436,9 @@ def cmd_set(a):
         msg += "\nНезакрытое: %s" % st["note"]
     if getattr(a, "quiet", False):
         _log("уведомление о паузе не шлю: на входящее ответит подтверждение очереди")
-    elif notice_claim("week" if week else "hard"):
+    elif hard_limit and _cfg().get("limit_alerts") is not False:
+        _log("исчерпание сообщает монитор окна")
+    elif _cfg().get("pause_notify", True) and notice_claim("week" if week else "hard"):
         _tg(msg)
     else:
         _log("уведомление о паузе не шлю: об этом эпизоде уже написали")
@@ -533,6 +556,13 @@ def cmd_wake(a):
         return 0
 
     blocked, line = week_blocked() if week else session_blocked()
+    if not blocked and not due:
+        level = level_state()
+        row = (level.get("accounts") or {}).get(level.get("active")) or {}
+        pct = row.get("wpct" if week else "pct")
+        threshold = level.get("weekly_cap", 99) if week else level.get("threshold", 90)
+        if not level.get("stale") and valid_pct(pct) and pct >= threshold - SOFT_MARGIN:
+            blocked = True
     if week and not blocked and level_state().get("stale"):
         blocked = True  # снимок протух — не снимаем недельную паузу вслепую
     if blocked:
@@ -557,7 +587,6 @@ def cmd_wake(a):
     st.pop("remote_hold", None)
     save(st)
     _log("пауза снята автоматически: %s" % line)
-    notice_clear()
     stood = _dur(_now() - float(st.get("since") or _now()))
     msg = ("▶️ Claude: пауза на недельном потолке снята — есть куда работать." if week
            else "▶️ Claude: пауза снята — окно отпустило.")
@@ -571,7 +600,9 @@ def cmd_wake(a):
     msg += ". Сессия разбужена, работа продолжается."
     if st.get("note"):
         msg += "\nБыло незакрыто: %s" % st["note"]
-    _tg(msg)
+    if not (st.get("hard_limit") and _cfg().get("limit_alerts") is not False):
+        if _cfg().get("pause_notify", True) and notice_claim("resume:" + st.get("kind", "session")):
+            _tg(msg)
     tmpl = _cfg().get("pause_wake_message") or WAKE_MSG
     try:
         msg = tmpl % (level_state().get("line") or "?")

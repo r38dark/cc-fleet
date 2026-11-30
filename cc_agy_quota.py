@@ -7,6 +7,8 @@ import threading
 import time
 from pathlib import Path
 
+import cc_quota_alerts
+
 
 def atomic(path, value):
     p = Path(path)
@@ -95,6 +97,10 @@ class Guard:
                 return []
             return list((self.state.get("last_pause") or {}).get("windows") or [])
 
+    def input_pause(self, pause):
+        with self.lock:
+            return cc_quota_alerts.input_pause(pause, self.state)
+
     def fallback(self, value, override=False):
         with self.lock:
             previous = self.state.get("last_pause") or {}
@@ -146,14 +152,17 @@ class Guard:
                 last_n = float(self.state.get("last_pause_notice_at") or 0)
                 self.state["notified"] = True
                 # The bridge reports hard limits per window, once per exhaustion.
-                if not was and not pause.get("hard") and self.bridge is not None and now_ts - last_n >= 300:
+                notify = (not was and not pause.get("hard") and self.bridge is not None
+                          and now_ts - last_n >= cc_quota_alerts.PAUSE_NOTICE_COOLDOWN)
+                if notify:
+                    self.state["last_pause_notice_at"] = now_ts
+                    self.state["pause_notice_sent"] = True
+                self._save()
+                if notify:
                     self.bridge._notice_async(
                         "⏸ Antigravity: достигнут порог лимита. Работа приостановлена, беседа сохранена. "
                         "Новые сообщения копятся в очереди до сброса окна или отключения паузы."
                     )
-                    self.state["last_pause_notice_at"] = now_ts
-                    self.state["pause_notice_sent"] = True
-                self._save()
                 if self.bridge is not None:
                     self.bridge.limit_held = pause.get("resume_at") or True
                 return
@@ -162,14 +171,14 @@ class Guard:
                 return
 
             manual_override = bool(getattr(self.limits, "state", {}).get("pause_override"))
-            if was and not manual_override:
+            if was and not (manual_override or pause.get("disconnected")):
                 now_ts = time.time()
                 pending_since = float(self.state.get("resume_pending_since") or 0)
                 if not pending_since:
                     self.state["resume_pending_since"] = now_ts
                     self._save()
                     return
-                if now_ts - pending_since < 15.0:
+                if now_ts - pending_since < cc_quota_alerts.RESUME_DELAY:
                     return
 
             for row in rows:

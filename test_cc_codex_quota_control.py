@@ -122,7 +122,10 @@ class NativePause(unittest.TestCase):
     def test_real_stop_continue_preserves_pid_and_process_start(self):
         before=Q.identity(self.child.pid);self.guard.tick();self.wait_state(True)
         self.assertTrue(self.guard.public()['frozen']);self.guard.tick();self.assertEqual(self.bridge._notice_async.call_count,1)
-        self.pause={'active':False};self.guard.tick();self.wait_state(False)
+        self.pause={'active':False};self.guard.tick();self.wait_state(True)
+        self.assertTrue(self.guard.input_pause(self.pause)['active'])
+        with patch.object(Q.time, 'time', return_value=time.time()+16):self.guard.tick()
+        self.wait_state(False);self.assertFalse(self.guard.input_pause(self.pause)['active'])
         after=Q.identity(self.child.pid);self.assertEqual(before['start'],after['start']);self.assertEqual(before['pid'],after['pid'])
 
     def test_profile_and_quota_pause_do_not_release_each_other(self):
@@ -132,6 +135,7 @@ class NativePause(unittest.TestCase):
         profile=self.base/'profile_runtime/codex-paused.json';Q.atomic(profile,row)
         native._codex_pause(False);self.wait_state(True)
         Q.atomic(profile,row);self.pause={'active':False};self.guard.tick();self.wait_state(True)
+        with patch.object(Q.time, 'time', return_value=time.time()+16):self.guard.tick()
         native._codex_pause(False);self.wait_state(False)
 
     def test_installation_grace_is_bound_to_one_existing_turn(self):
@@ -144,6 +148,41 @@ class NativePause(unittest.TestCase):
         restarted=Q.Guard(self.base,self.rotation,self.console,self.bridge)
         self.assertTrue(restarted.fallback(dict(active=False,unknown=True))['active'])
         self.pause=dict(active=False,unknown=True);restarted.tick();self.wait_state(True)
+
+    def test_public_status_cannot_invert_guard_and_account_locks(self):
+        codex = SimpleNamespace(profile_slots=lambda:["gpt1"], jload=lambda p,d:d)
+        console = SimpleNamespace(_pid=lambda:None, _meta=lambda:{})
+        limits = R.AccountLimits(self.base, codex, console, lambda:None, self.bridge)
+        limits.quota = guard = Q.Guard(self.base, limits, console, self.bridge)
+        reading = threading.Event()
+        locked = threading.Event()
+        results = []
+        original = limits.limit_pause
+
+        def checked(now=None):
+            if threading.current_thread().name == "codex-status":
+                reading.set()
+                if not locked.wait(1):
+                    raise TimeoutError("quota guard did not acquire its lock")
+            return original(now)
+
+        def tick():
+            with guard.lock:
+                locked.set()
+                if reading.wait(1):
+                    guard.tick()
+                    results.append("tick")
+
+        limits.limit_pause = checked
+        threads = [
+            threading.Thread(target=tick, daemon=True),
+            threading.Thread(target=lambda:results.append(limits.public()["ok"]), name="codex-status", daemon=True),
+        ]
+        for worker in threads:
+            worker.start()
+        for worker in threads:
+            worker.join(2)
+        self.assertCountEqual(results, ["tick", True])
 
     def test_stale_pid_marker_does_not_stop_unrelated_process(self):
         Q.atomic(self.guard.marker,[dict(pid=self.child.pid,start='wrong-start')]);self.console._pid=lambda:None

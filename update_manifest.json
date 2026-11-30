@@ -1,5 +1,5 @@
 {
-  "version": "2.1.12",
+  "version": "2.1.13",
   "needs_install": true,
   "install_since": "2.0.8",
   "files": [
@@ -9,6 +9,10 @@
     },
     {
       "src": "cc_avail.py",
+      "mode": "644"
+    },
+    {
+      "src": "cc_quota_alerts.py",
       "mode": "644"
     },
     {

@@ -6,6 +6,8 @@ import threading
 import time
 from pathlib import Path
 
+from cc_quota_alerts import SOFT_MARGIN
+
 WIN_NAMES = {300: "5 ч", 10080: "неделя"}
 BAD = ("error", "stale", "login_required", "lapsed", "loading")
 
@@ -40,7 +42,7 @@ def policy_limit(account, threshold=90, weekly_cap=99, override=False, now=None,
         pct = w.get("pct")
         cap = 100 if override else threshold if m == 300 else weekly_cap if m == 10080 else 100
         # Гистерезис 2% для мягкой паузы: не дёргаем паузу туда-сюда при колебаниях 98.9% <-> 99.0%
-        eff_cap = max(0, cap - 2) if (not override and cap < 100 and m in held_set) else cap
+        eff_cap = cap - SOFT_MARGIN if not override and cap < 100 and m in held_set else cap
         if not isinstance(pct, (int, float)) or not math.isfinite(pct) or pct < eff_cap:
             continue
         until = _iso_ts(w.get("resets_at"))
@@ -287,7 +289,7 @@ class AccountLimits:
             rows = [dict(a) for a in self.accounts if a.get("slot") == active]
             th, cap = self.state["threshold"], self.state["weekly_cap"]
             override = bool(self.state.get("pause_override"))
-        pause = self.limit_pause(now)
+        pause = self.dispatch_pause(now)
         notice = limit_notice_state(rows, active, pause, now)
         if notice["active"]:
             return dict(notice, hard=True, override=override, can_override=False)
@@ -297,6 +299,10 @@ class AccountLimits:
         if soft.get("active"):
             return dict(soft, paused=bool(pause.get("active")), override=override)
         return notice
+
+    def dispatch_pause(self, now=None):
+        pause = self.limit_pause(now)
+        return self.quota.input_pause(pause) if self.quota else pause
 
     def public(self):
         active = self.active()
@@ -318,7 +324,7 @@ class AccountLimits:
                 "pending_model": pending.get("model"),
             }
         # Guard.tick() may hold its lock while reading account limits.
-        result["limit_pause"] = self.limit_pause()
+        result["limit_pause"] = self.dispatch_pause()
         result["limit_notice"] = self.limit_notice()
         result["quota"] = self.quota.public() if self.quota else {}
         return result
@@ -327,7 +333,7 @@ class AccountLimits:
         self.refresh()
         if self.quota is not None:
             self.quota.tick()
-        if self.console and not self.console.busy() and not self.limit_pause().get("active"):
+        if self.console and not self.console.busy() and not self.dispatch_pause().get("active"):
             self.console.apply_plan()
 
     def start(self):

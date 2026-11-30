@@ -62,11 +62,15 @@ class Base(unittest.TestCase):
 
 
 class OneNotice(Base):
-    def test_claim_once_per_key_and_ttl(self):
+    def test_claim_once_per_window_until_confirmed_recovery(self):
         self.assertTrue(pc.notice_claim("hard", self.now))
         self.assertFalse(pc.notice_claim("hard", self.now + 10))
         self.assertTrue(pc.notice_claim("week", self.now + 10))          # другой эпизод — своё сообщение
         self.assertTrue(pc.notice_fresh("hard", self.now + 20))
+        self.assertFalse(pc.notice_claim("hard", self.now + pc.NOTICE_TTL + 1))
+        pc.notice_rearm({"five_hour": {"pct": 89}}, threshold=90, weekly_cap=99)
+        self.assertTrue(pc.notice_fresh("hard"))
+        pc.notice_rearm({"five_hour": {"pct": 87}}, threshold=90, weekly_cap=99)
         self.assertTrue(pc.notice_claim("hard", self.now + pc.NOTICE_TTL + 1))
         pc.notice_clear()
         self.assertFalse(pc.notice_fresh("week", self.now + 20))

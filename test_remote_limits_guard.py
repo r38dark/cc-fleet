@@ -3,11 +3,13 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
 
 import cc_remote as R
+import cc_quota_alerts as quota_alerts
 import cc_remote_limits as L
 import cc_remote_mode as M
 import remote_guard as G
@@ -126,13 +128,15 @@ class Panel(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.sent = [];self.calls = []
+        self.now = NOW
         self.config = dict(threshold=90, weekly_pause=True)
         self.info = dict(ok=True, applied=True, running=True, configured=True, waiting=1, blocked=True,
                          reasons=["5 ч: 90%"], resume_at=NOW+1000)
         for obj, name, value in (
             (L, "STATE_FILE", self.tmp.name+"/state.json"), (L, "_deployed", {}),
             (R, "members", lambda: {"remote":dict(host="192.0.2.1",label="Другой сервер")}),
-            (R, "cached", lambda: {"remote": row()}),
+            (R, "cached", lambda: {"remote": dict(row(), ts=self.now)}),
+            (L.time, "time", lambda: self.now),
             (M, "mode", lambda: dict(active=True,member="remote")), (M, "busy", lambda: False),
             (M, "deploy_tools", lambda member: True), (R, "ctl", self.ctl),
         ):
@@ -152,11 +156,31 @@ class Panel(unittest.TestCase):
         L.tick(self.ns);L._deployed.clear();L.tick(self.ns)
         self.assertEqual(len(self.sent),1)
 
+    def test_hard_exhaustion_is_left_to_window_monitor(self):
+        self.info["hard"] = True
+        L.tick(self.ns)
+        self.assertEqual(self.sent, [])
+        self.info.update(hard=False, blocked=False, sample_fresh=False)
+        self.now += 60
+        L.tick(self.ns)
+        self.assertTrue(L.public()["remote"]["hard_seen"])
+        self.info["sample_fresh"] = True
+        L.tick(self.ns)
+        self.now += 16
+        L.tick(self.ns)
+        self.assertFalse(L.public()["remote"]["hard_seen"])
+        self.assertEqual(self.sent, [])
+
     def test_recovery_and_rearm(self):
         L.tick(self.ns);self.info["blocked"]=False;L.tick(self.ns)
+        self.assertEqual(len(self.sent),1)
+        self.now += 16
+        L.tick(self.ns)
         self.assertEqual(len(self.sent),2)
         self.assertIn("снята",self.sent[-1])
         self.info["blocked"]=True;L.tick(self.ns)
+        self.assertEqual(len(self.sent),2)
+        self.now += 300;L.tick(self.ns)
         self.assertEqual(len(self.sent),3)
 
     def test_respects_pause_notification_preference(self):
@@ -192,17 +216,17 @@ class Alerts(unittest.TestCase):
     def setUp(self):
         source = (Path(__file__).parent / "cc_limits.py").read_text()
         tree = ast.parse(source)
-        names = {"_lim_at", "claude_limit_alerts", "_claude_limit_tick"}
+        names = {"_lim_at", "claude_limit_alerts", "_claude_limit_messages", "_claude_limit_tick"}
         code = "\n".join(ast.get_source_segment(source, n) for n in tree.body
                          if isinstance(n, ast.FunctionDef) and n.name in names)
         self.memory = {"limit_alerts": {}}
         self.sent = []
         self.remote = {"remote": dict(row(90), ts=time.time())}
         from types import SimpleNamespace
-        self.ns = dict(cfg=lambda: {}, STATE="unused", LIM_WARN=90, LIM_CLEAR=80,
+        self.ns = dict(cfg=lambda: {}, STATE="unused", lock=threading.Lock(), quota_alerts=quota_alerts,
                        jload=lambda *a: dict(self.memory), jsave=lambda p,v:self.memory.update(v),
                        tg_notify=self.sent.append, time=time,
-                       cc_remote=SimpleNamespace(cached=lambda:self.remote))
+                       cc_remote=SimpleNamespace(cached=lambda:self.remote, members=lambda:{}))
         exec(code, self.ns)
 
     def tick(self):

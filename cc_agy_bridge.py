@@ -4,7 +4,6 @@ import html
 import http.client
 import io
 import json
-import math
 import os
 import queue as std_queue
 import re
@@ -18,6 +17,7 @@ from pathlib import Path
 
 import cc_agy
 import cc_agy_console
+import cc_quota_alerts as quota_alerts
 from cc_input_queue import InputQueue
 
 BASE = "/opt/cc-limits"
@@ -34,8 +34,6 @@ OUT_IMAGE_MAX_COUNT = 8
 ATTACHMENT_KEEP_DAYS = 7
 WORK_QUEUE_MAX = 20
 LIM_EVERY = 300
-LIM_WARN = 90
-LIM_CLEAR = 80
 SUB_STEPS = (7, 3, 1, 0)
 _STATE_LOCK = threading.Lock()
 
@@ -124,24 +122,25 @@ def _update_state(**fields):
 
 
 def _quota_alerts(acc, alerts, now):
-    if (any(acc.get(k) for k in ("error", "stale", "login_required", "lapsed", "loading"))
-            or not acc.get("ts") or now - acc["ts"] > 240):
+    if acc.get("lapsed") or not quota_alerts.valid_sample(acc, now, max_age=240):
         return []
     messages = []
     for window in acc.get("windows") or []:
         mins, pct = window.get("mins"), window.get("pct")
-        if mins not in (300, 10080) or not isinstance(pct, (int, float)) or not math.isfinite(pct):
+        if mins not in (300, 10080):
             continue
         label = "5-часового окна" if mins == 300 else "недельного окна"
         full, warn = f"full_{mins}", f"warn_{mins}"
-        if pct >= 100 and not alerts.get(full):
+        previous = 100 if alerts.get(full) else quota_alerts.WARN if alerts.get(warn) else 0
+        event, level = quota_alerts.window_event(pct, previous)
+        if event == "exhausted":
             alerts[full] = True
             messages.append(f"🔴 Antigravity: лимит {label} исчерпан (100%). "
                             f"Сброс: {_fmt_reset_iso(window.get('resets_at'))}.")
-        elif pct < LIM_CLEAR:
+        elif level == 0:
             alerts.pop(full, None)
             alerts.pop(warn, None)
-        elif LIM_WARN <= pct < 100 and not alerts.get(full) and not alerts.get(warn):
+        elif event == "warning":
             alerts[warn] = True
             messages.append(f"⚠️ Antigravity: использовано {pct:.0f}% {label}.")
     return messages

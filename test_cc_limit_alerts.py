@@ -42,6 +42,25 @@ class TestAlerts(unittest.TestCase):
         m, st = L.claude_limit_alerts({"a": acc(5, 10)}, st); self.assertEqual(m, [])   # 90→5 — молча
         m, st = L.claude_limit_alerts({"a": acc(90, 10)}, st); self.assertEqual(len(m), 1)
 
+    def test_exhaustion_ignores_rounding_and_recovery_requires_fresh_data(self):
+        _, state = L.claude_limit_alerts({"a": acc(100, 0)}, {})
+        for reading in (acc(99, 0), acc(3, 0, stale=True), acc(100, 0)):
+            messages, state = L.claude_limit_alerts({"a": reading}, state)
+            self.assertEqual(messages, [])
+        messages, state = L.claude_limit_alerts({"a": acc(2, 0)}, state)
+        self.assertIn("снова доступен", messages[0])
+
+    def test_telegram_does_not_hold_the_panel_lock(self):
+        message = "quota report"
+        def send(text):
+            self.assertEqual(text, message)
+            self.assertTrue(L.lock.acquire(blocking=False))
+            L.lock.release()
+            return True
+        with mock.patch.object(L, "_claude_limit_messages", return_value=[message]), \
+                mock.patch.object(L, "tg_notify", side_effect=send):
+            L._claude_limit_tick({"accounts": {"a": acc(100, 0)}})
+
     def test_names_errors_free(self):
         st = {}
         m, st = L.claude_limit_alerts({"a": acc(100, 10), "b": acc(10, 10)}, st)
