@@ -5324,6 +5324,7 @@ function syncPanes(){
  applyMax(ks);
  placeFrame(ks);
  if(ks)fitAll();
+ if(document.getElementById('ccps'))ccpPartStrip();
 }
 // ---- выпадающее меню моделей в шапке части: выбрать модель для этой части сразу, без перетаскивания
 function closeModelMenu(){const m=document.getElementById('tpMenu');if(m)m.remove();document.removeEventListener('pointerdown',menuOutside,true);document.removeEventListener('keydown',menuKey,true);removeEventListener('resize',closeModelMenu);}
