@@ -106,6 +106,42 @@ class LiveInput(unittest.TestCase):
                 held.clear();worker.join(1);self.assertFalse(worker.is_alive());self.assertEqual(result[0][0],'recovered')
             finally:abort.set();worker.join(1)
 
+    def test_followup_can_be_acknowledged_after_start_timeout_during_a_live_turn(self):
+        self.send('первое')
+        self.wait(lambda: len(self.inputs) == 1)
+        # Screen accepts Enter, but Codex logs the input only after its current tool call.
+        C._paste.side_effect = lambda text: (self.inputs.append((text, time.monotonic())), True)[1]
+        self.send('уточнение во время работы')
+        self.wait(lambda: len(self.inputs) == 2)
+        worker = self.bridge.worker
+        time.sleep(C.START_WAIT + .1)
+        self.assertTrue(worker.is_alive())
+        self.assertEqual(self.notices, [])
+        self.append(dict(type='message', role='user',
+                         content=[dict(type='input_text', text='уточнение во время работы')]))
+        self.finish('ответ на уточнение')
+        worker.join(2)
+        self.assertEqual(self.answers, ['ответ на уточнение'])
+        self.assertEqual(self.notices, [])
+        self.assertEqual(len(self.inputs), 2)
+
+    def test_unacknowledged_followup_still_times_out_after_the_old_turn_finishes(self):
+        self.send('первое')
+        self.wait(lambda: len(self.inputs) == 1)
+        C._paste.side_effect = lambda text: (self.inputs.append((text, time.monotonic())), True)[1]
+        self.send('уточнение без подтверждения')
+        self.wait(lambda: len(self.inputs) == 2)
+        worker = self.bridge.worker
+        time.sleep(C.START_WAIT + .1)
+        self.assertTrue(worker.is_alive())
+        self.finish('ответ на первое')
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(self.answers, [])
+        self.assertEqual(len(self.inputs), 2)
+        self.assertEqual(len(self.notices), 1)
+        self.assertIn('подтверждение', self.notices[0])
+
     def test_messages_received_during_console_preparation_are_promoted(self):
         entered,release=threading.Event(),threading.Event()
         C.ensure.side_effect=lambda *args:(entered.set(),release.wait(1),(True,''))[-1]

@@ -848,6 +848,11 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
         raise ConsoleError('Пустое сообщение.')
     aborted = lambda: bool(abort and abort.is_set())
     request = dict(queue=[text], awaiting=[], aborted=aborted)
+
+    def start_deferred_ack_wait(now):
+        with _live_lock:
+            request['awaiting'] = [(value, now if at is None else at) for value, at in request['awaiting']]
+
     with _ask_lock:
         if aborted():
             raise Aborted()
@@ -877,7 +882,7 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
         attached_running = bool(turn)
         started = time.time()
         deadline = None if timeout is None else started+timeout
-        last_say, finished, last_input, sent_count = '', False, started, 0
+        last_say, finished, last_progress, sent_count = '', False, started, 0
         with _live_lock:
             _live_request = request
         try:
@@ -887,9 +892,11 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
                     raise Aborted()
                 current=time.time();held=quota_paused()
                 if held:
-                    elapsed=current-previous;last_input+=elapsed
+                    elapsed=current-previous;last_progress+=elapsed
                     if deadline is not None:deadline+=elapsed
-                    with _live_lock:request['awaiting']=[(value,at+elapsed) for value,at in request['awaiting']]
+                    with _live_lock:
+                        request['awaiting'] = [(value, at + elapsed if at is not None else None)
+                                               for value, at in request['awaiting']]
                 previous=current
                 if pull and not held:
                     with _live_lock:
@@ -901,8 +908,11 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
                 with _live_lock:
                     queued = request['queue'].pop(0) if request['queue'] and not held else None
                     if queued is not None:
-                        last_input = time.time()
-                        request['awaiting'].append((queued, last_input))
+                        last_progress = time.time()
+                        # Screen can accept follow-ups before Codex records them.
+                        # Start their receipt deadline after the active turn ends.
+                        ack_since = None if turn and not finished else last_progress
+                        request['awaiting'].append((queued, ack_since))
                 if queued is not None:
                     sent_count += 1
                     if not INPUT_ALLOWED():
@@ -923,6 +933,7 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
                             with _live_lock:
                                 if request['awaiting'] and _input_ack_key(incoming) == _input_ack_key(request['awaiting'][0][0]):
                                     request['awaiting'].pop(0)
+                                    last_progress = time.time()
                                     # Ответ, записанный до принятия уточнения, ему не соответствует.
                                     last_say = ''
                                     if finished:
@@ -935,12 +946,17 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
                         continue
                     if kind == 'task_started' and payload.get('root_turn_id',payload.get('turn_id')) == payload.get('turn_id'):
                         if payload.get('turn_id') != turn:
+                            last_progress = time.time()
+                            if turn:
+                                start_deferred_ack_wait(last_progress)
                             turn, finished, last_say = payload.get('turn_id'), False, ''
                         tid = _tid_of(path) or tid
                         if tid:
                             _remember(key,tid)
                     if payload.get('turn_id') == turn:
                         if kind == 'task_complete':
+                            last_progress = time.time()
+                            start_deferred_ack_wait(last_progress)
                             finished = True
                         elif kind == 'turn_aborted':
                             if aborted():
@@ -949,18 +965,21 @@ def _ask_live(prompt, abort=None, timeout=None, lang='ru', pull=None):
                                 pending = request['queue'] or request['awaiting']
                             if not pending and sent_count == 1 and not attached_running:
                                 raise ConsoleError('Запрос в консоли Codex прерван.')
+                            last_progress = time.time()
+                            start_deferred_ack_wait(last_progress)
                             turn, finished, last_say = None, False, ''
                 with _live_lock:
                     if finished and last_say and not request['queue'] and not request['awaiting']:
                         _live_request = None
                         return last_say, _tid_of(path) or tid
-                    oldest = request['awaiting'][0][1] if request['awaiting'] else None
+                    awaiting = bool(request['awaiting'])
+                    oldest = request['awaiting'][0][1] if awaiting else None
                 if not _pid():
                     raise ConsoleError('Консоль Codex закрылась, не ответив.')
                 now = time.time()
-                if not held and oldest and now-oldest > START_WAIT:
+                if not held and oldest is not None and now-oldest > START_WAIT:
                     raise ConsoleError('Не получил подтверждение приёма сообщения. Оно могло попасть в консоль; проверь вкладку Codex перед повтором.')
-                if not held and (not turn or finished and not last_say) and now-last_input > START_WAIT and not oldest:
+                if not held and (not turn or finished and not last_say) and now-last_progress > START_WAIT and not awaiting:
                     raise ConsoleError('Консоль приняла сообщение, но новый ответ не подтверждён. Проверь вкладку Codex.')
                 if not held and deadline is not None and now > deadline:
                     interrupt()
