@@ -10,9 +10,11 @@ import re
 import secrets
 import socket
 import ssl
+import subprocess
 import threading
 import time
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import cc_agy
@@ -36,6 +38,12 @@ WORK_QUEUE_MAX = 20
 LIM_EVERY = 300
 SUB_STEPS = (7, 3, 1, 0)
 _STATE_LOCK = threading.Lock()
+
+TTS_LOCAL_API = "http://127.0.0.1:8879/speak"
+TTS_LOCAL_VOICE = "kseniya"
+STT_TOOLS = ("/usr/local/bin/ccfleet-transcribe", "/root/tts/transcribe.sh")
+_AUDIO_EXTS = {".ogg", ".oga", ".mp3", ".m4a", ".wav", ".opus"}
+_RAW_URL_RE = re.compile(r"(?:https?|file)://\S+")
 
 _ROBOTO_DIR = Path("/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF")
 _DEJAVU_DIR = Path("/usr/share/fonts/truetype/dejavu")
@@ -671,20 +679,21 @@ class _TgClient:
         chunks = split_markdown_chunks(text, limit=3400)
         for i, chunk in enumerate(chunks):
             is_last = i == len(chunks) - 1
+            rm = ({"remove_keyboard": True} if reply_markup is None else reply_markup) if is_last else None
             h = markdown_to_telegram_html(chunk)
             try:
                 if len(h) <= 4096:
                     p = {"chat_id": chat_id, "text": h, "parse_mode": "HTML", "disable_web_page_preview": True}
-                    if is_last and reply_markup is not None:
-                        p["reply_markup"] = reply_markup
+                    if rm is not None:
+                        p["reply_markup"] = rm
                     self.call("sendMessage", p, timeout=15)
                     continue
             except RuntimeError as exc:
                 if "HTTP 400" not in str(exc):
                     raise
             p = {"chat_id": chat_id, "text": chunk[:4000], "disable_web_page_preview": True}
-            if is_last and reply_markup is not None:
-                p["reply_markup"] = reply_markup
+            if rm is not None:
+                p["reply_markup"] = rm
             self.call("sendMessage", p, timeout=15)
 
     def send_photo(self, chat_id, filename, data, mime, caption="", reply_markup=None):
@@ -726,6 +735,133 @@ class _TgClient:
                     if attempt == 1:
                         raise RuntimeError(f"Telegram sendPhoto error: {type(exc).__name__}") from None
 
+    def send_voice(self, chat_id, data, filename="reply.ogg"):
+        boundary = secrets.token_hex(16)
+        sname = filename.replace('"', "_")
+        parts = [
+            f'--{boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n{chat_id}\r\n'.encode("utf-8"),
+            f'--{boundary}\r\nContent-Disposition: form-data; name="voice"; filename="{sname}"\r\nContent-Type: audio/ogg\r\n\r\n'.encode("utf-8"),
+            data,
+            f"\r\n--{boundary}--\r\n".encode("ascii"),
+        ]
+        body_bytes = b"".join(parts)
+        headers = {"Content-Type": f"multipart/form-data; boundary={boundary}", "Connection": "keep-alive"}
+        path = f"{self._prefix}/sendVoice"
+        with self._send_lock:
+            for attempt in range(2):
+                conn = self._get_conn(False, 60)
+                try:
+                    conn.request("POST", path, body=body_bytes, headers=headers)
+                    resp = conn.getresponse()
+                    raw = resp.read().decode("utf-8", errors="replace")
+                    if resp.status >= 400:
+                        raise RuntimeError(f"Telegram HTTP {resp.status} on sendVoice: {raw}")
+                    parsed = json.loads(raw)
+                    if not parsed.get("ok"):
+                        raise RuntimeError(f"Telegram API error on sendVoice: {parsed}")
+                    return
+                except (http.client.HTTPException, OSError, TimeoutError) as exc:
+                    self._drop(False)
+                    if attempt == 1:
+                        raise RuntimeError(f"Telegram sendVoice error: {type(exc).__name__}") from None
+
+
+def _transcribe_audio(path):
+    """Локальная расшифровка голосового или аудиофайла через faster-whisper."""
+    tool = next((p for p in STT_TOOLS if os.path.exists(p)), "")
+    if not tool:
+        return ""
+    try:
+        res = subprocess.run([tool, path], capture_output=True, text=True, timeout=300)
+        return (res.stdout or "").strip() if res.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+_TTS_KEEP_LATIN = {
+    "telegram": "телеграм",
+    "antigravity": "антигравити",
+    "claude": "клод",
+    "codex": "кодекс",
+    "silero": "силеро",
+    "google": "гугл",
+    "python": "пайтон",
+    "github": "гитхаб",
+    "linux": "линукс",
+    "windows": "виндовс",
+    "android": "андроид",
+    "iphone": "айфон",
+    "wifi": "вайфай",
+    "wi-fi": "вайфай",
+    "vpn": "VPN",
+    "ip": "IP",
+    "dns": "DNS",
+    "url": "URL",
+    "api": "API",
+    "apk": "APK",
+    "pwa": "PWA",
+    "ssl": "SSL",
+    "cpu": "CPU",
+    "gpu": "GPU",
+    "ai": "AI",
+    "ok": "окей",
+}
+_UNIX_PATH_RE = re.compile(r"(?:~|/)[A-Za-z0-9_.\-/]+")
+_LATIN_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.\-]*")
+_VOICE_TAG_RE = re.compile(r"\s*\[VOICE\](.*?)\[/VOICE\]\s*", re.DOTALL | re.IGNORECASE)
+
+
+def _prepare_tts_text(text, max_len=1500):
+    """Готовит текст ответа к озвучке: убирает код, пути, ссылки и непонятные латинские токены."""
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    s = _OUT_IMAGE_RE.sub("", s)
+    s = _CODE_BLOCK_RE.sub(" ", s)
+    s = _LINK_RE.sub(lambda m: m.group(1), s)
+    s = _RAW_URL_RE.sub("", s)
+    s = _INLINE_CODE_RE.sub(lambda m: "" if re.search(r"[A-Za-z_/\\.]", m.group(1)) else m.group(1), s)
+    s = _UNIX_PATH_RE.sub("", s)
+    s = _HEADING_RE.sub(lambda m: m.group(1) + ".", s)
+    s = _HR_RE.sub(" ", s)
+    s = _BOLD_RE.sub(lambda m: m.group(1) or m.group(2) or "", s)
+    s = _ITALIC_RE.sub(lambda m: m.group(1), s)
+    s = _STRIKE_RE.sub(lambda m: m.group(1), s)
+    s = re.sub(r"(?m)^\s*[>*•\-]+\s+", "", s)
+    s = _LATIN_TOKEN_RE.sub(lambda m: _TTS_KEEP_LATIN.get(m.group(0).lower(), ""), s)
+    s = re.sub(r"\(\s*[,;:\-—\s]*\)", "", s)
+    s = re.sub(r"\s+([,.;:!?])", r"\1", s)
+    s = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", s)
+    s = re.sub(r"[—–-]\s*([.!?])", r"\1", s)
+    s = re.sub(r"\s+", " ", s).strip(" ,;:-—–")
+    if not re.search(r"[А-Яа-яЁё]", s):
+        return ""
+    if len(s) > max_len:
+        cut = s[:max_len]
+        pos = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        s = cut[:pos + 1] if pos > max_len // 2 else cut.rstrip() + "…"
+    return s
+
+
+def _synthesize_voice(text):
+    """Синтезирует OGG/Opus напрямую через локальный Silero-сервер (8879)."""
+    clean = (text or "").strip()
+    if not clean:
+        return b""
+    try:
+        req = urllib.request.Request(
+            TTS_LOCAL_API,
+            data=json.dumps({"text": clean, "voice": TTS_LOCAL_VOICE}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = resp.read()
+        if data[:4] == b"OggS":
+            return data
+    except Exception as exc:
+        print(f"[agy-tts] silero failed: {exc}", flush=True)
+    return b""
+
 
 # ---------------------------------------------------------------- Bridge Runtime
 class Bridge:
@@ -740,6 +876,7 @@ class Bridge:
         self._album_lock = threading.Lock()
         self._notices = std_queue.Queue(maxsize=64)
         self.limit_held = None
+        self._in_turn = False
         self.inputs = InputQueue(WORK_QUEUE_MAX)
 
     def is_running(self):
@@ -751,16 +888,8 @@ class Bridge:
         except std_queue.Full:
             pass
 
-    def _main_kb(self):
-        return {
-            "keyboard": [
-                [{"text": "📊 Лимиты"}, {"text": "🧠 Контекст"}],
-                [{"text": "🆕 Новая сессия"}, {"text": "🗜 Сжать контекст"}],
-                [{"text": "🤖 Модель"}, {"text": "⚙️ Статус"}],
-            ],
-            "resize_keyboard": True,
-            "is_persistent": True,
-        }
+    def _remove_kb(self):
+        return {"remove_keyboard": True}
 
     def _limits_kb(self, pause_info):
         rows = [
@@ -784,13 +913,7 @@ class Bridge:
         meta = cc_agy.load_meta()
         cur_m, cur_e, _ = cc_agy.resolve_model_effort(meta.get("model") or "", meta.get("effort") or "")
         cur_fam, _ = cc_agy.split_model_effort(cur_m)
-        models = [
-            ("Gemini 4 Neon", "gemini-4-neon"),
-            ("Gemini 4 Carbon", "gemini-4-carbon"),
-            ("Gemini 4 Argon", "gemini-4-argon"),
-            ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
-            ("Orchestrator (Neon)", "gemini-pro-orchestrator-neon"),
-        ]
+        models = cc_agy.model_families()
         rows, row = [], []
         for label, fam in models:
             mark = "✅ " if cur_fam == fam else ""
@@ -866,27 +989,42 @@ class Bridge:
         cli = self._client
         if not cli:
             return
-        clean_text, images = extract_outgoing_images(reply, workdir)
+        voice_match = _VOICE_TAG_RE.search(reply or "")
+        visible_reply = _VOICE_TAG_RE.sub("", reply or "").strip()
+        clean_text, images = extract_outgoing_images(visible_reply, workdir)
+        tts_source = voice_match.group(1).strip() if voice_match else (clean_text if images else visible_reply)
+        tts_txt = _prepare_tts_text(tts_source)
+        # Синтезируем голос ДО отправки текста, чтобы текст и голосовое ушли подряд без паузы.
+        vdata = b""
+        if tts_txt:
+            try:
+                vdata = _synthesize_voice(tts_txt)
+            except Exception as exc:
+                _update_state(last_error=_mask(exc))
         if not images:
-            cli.send_text(chat_id, reply)
-            return
-        if len(images) == 1:
+            if visible_reply:
+                cli.send_text(chat_id, visible_reply)
+        elif len(images) == 1 and (not clean_text or (images[0][3] and clean_text.strip() == f"🖼 {images[0][3]}")):
             fname, data, mime, cap = images[0]
-            if not clean_text or (cap and clean_text.strip() == f"🖼 {cap}"):
-                try:
-                    cli.call("sendChatAction", {"chat_id": chat_id, "action": "upload_photo"}, timeout=10)
-                except Exception:
-                    pass
-                cli.send_photo(chat_id, fname, data, mime, caption=cap)
-                return
-        if clean_text:
-            cli.send_text(chat_id, clean_text)
-        for fname, data, mime, cap in images:
             try:
                 cli.call("sendChatAction", {"chat_id": chat_id, "action": "upload_photo"}, timeout=10)
             except Exception:
                 pass
             cli.send_photo(chat_id, fname, data, mime, caption=cap)
+        else:
+            if clean_text:
+                cli.send_text(chat_id, clean_text)
+            for fname, data, mime, cap in images:
+                try:
+                    cli.call("sendChatAction", {"chat_id": chat_id, "action": "upload_photo"}, timeout=10)
+                except Exception:
+                    pass
+                cli.send_photo(chat_id, fname, data, mime, caption=cap)
+        if vdata:
+            try:
+                cli.send_voice(chat_id, vdata)
+            except Exception as exc:
+                _update_state(last_error=_mask(exc))
 
     def _send_limits_card(self, chat_id, force=False):
         cli = self._client
@@ -916,7 +1054,7 @@ class Bridge:
             cli.send_text(
                 chat_id,
                 "### 🤖 Antigravity (`agy`) — cc-fleet\n\n"
-                "Пишите текст, отправляйте фото или файлы, либо пользуйтесь кнопками меню ниже.\n"
+                "Пишите текст, отправляйте фото или файлы, либо пользуйтесь командами:\n"
                 "- `/limits` — карточка 5ч/недельных лимитов и подписки\n"
                 "- `/context` — объём контекста в токенах\n"
                 "- `/compact` — сжать контекст (`/compact`)\n"
@@ -925,7 +1063,7 @@ class Bridge:
                 "- `/sub ДД.ММ.ГГГГ` — дата окончания подписки\n"
                 "- `/status` — статус\n"
                 "- `/cancel` — остановить выполнение",
-                reply_markup=self._main_kb(),
+                reply_markup=self._remove_kb(),
             )
             return True
 
@@ -967,7 +1105,7 @@ class Bridge:
 
         if cmd == "/new":
             ok, msg = CONSOLE.new_session()
-            cli.send_text(chat_id, ("✅ " if ok else "❌ ") + msg, reply_markup=self._main_kb())
+            cli.send_text(chat_id, ("✅ " if ok else "❌ ") + msg, reply_markup=self._remove_kb())
             return True
 
         if cmd == "/model":
@@ -1003,7 +1141,7 @@ class Bridge:
                 f"• Модель: **{st.get('model') or 'по умолчанию'}**\n"
                 f"• Папка: `{st.get('cwd')}`\n"
                 f"• Очередь: `{len(self.inputs)}` | Порог 5ч: `{lp.get('threshold', 90)}%` | Неделя: `{lp.get('weekly_cap', 99)}%`",
-                reply_markup=self._main_kb(),
+                reply_markup=self._remove_kb(),
             )
             return True
 
@@ -1120,6 +1258,7 @@ class Bridge:
             return text
         cli = self._client
         saved = []
+        voice_parts = []
         inbox = _inbox_dir()
         for fid, orig in att_list:
             info = cli.call("getFile", {"file_id": fid}, timeout=20)
@@ -1134,6 +1273,17 @@ class Bridge:
                 dest = d / f"img_{ts}_{rnd}_{Path(_safe_filename(orig, 'image')).stem[:50]}.{ext}"
                 dest.write_bytes(data)
                 saved.append((dest, True, orig))
+            elif Path(orig).suffix.lower() in _AUDIO_EXTS:
+                d = inbox / "voice"
+                d.mkdir(parents=True, exist_ok=True)
+                _prune_old(d)
+                dest = d / f"voice_{ts}_{rnd}_{_safe_filename(orig, 'voice.ogg')}"
+                dest.write_bytes(data)
+                tr = _transcribe_audio(str(dest))
+                if tr:
+                    voice_parts.append(f"(голосовое, расшифровка) {tr}")
+                else:
+                    saved.append((dest, False, f"{orig} — не удалось расшифровать"))
             else:
                 d = inbox / "files"
                 d.mkdir(parents=True, exist_ok=True)
@@ -1141,15 +1291,45 @@ class Bridge:
                 dest = d / f"doc_{ts}_{rnd}_{_safe_filename(orig)}"
                 dest.write_bytes(data)
                 saved.append((dest, False, orig))
-        head = (text or "").strip() or "Пользователь прислал вложение без подписи. Прочитай его и ответь по содержимому."
+        parts = []
+        if voice_parts:
+            parts.append("\n".join(voice_parts))
+        if (text or "").strip():
+            parts.append((text or "").strip())
+        head = "\n".join(parts).strip()
+        if not saved:
+            return head or "Пользователь прислал пустое сообщение."
+        if not head:
+            head = "Пользователь прислал вложение без подписи. Прочитай его и ответь по содержимому."
         lines = [head, "", "[Вложения из Telegram сохранены на сервере. Обязательно открой и прочитай их через read_file:"]
         for p, is_img, orig in saved:
             lines.append(f"- {'Изображение' if is_img else f'Файл ({orig})'}: {p}")
         lines.append("]")
         return "\n".join(lines)
 
+    def _steer_mid_turn(self, chat_id, text, att_list):
+        try:
+            prompt = self._prepare_prompt_with_attachments(text, att_list)
+            if prompt and CONSOLE.inject_mid_turn(prompt):
+                return
+        except Exception:
+            pass
+        self.inputs.reserve(
+            kind="telegram",
+            delivery={"source": "telegram", "chat_id": int(chat_id), "quota_wait": False, "attachments": att_list},
+            text=text,
+        )
+
     def _enqueue_telegram(self, chat_id, text, att_list):
         paused = bool((LIMIT_PAUSE() or {}).get("active"))
+        if not paused and self._in_turn:
+            threading.Thread(
+                target=self._steer_mid_turn,
+                args=(int(chat_id), text, att_list),
+                name="agy-steer",
+                daemon=True,
+            ).start()
+            return
         entry = self.inputs.reserve(
             kind="telegram",
             delivery={"source": "telegram", "chat_id": int(chat_id), "quota_wait": paused, "attachments": att_list},
@@ -1261,17 +1441,30 @@ class Bridge:
             if pause.get("active"):
                 self._stop.wait(1.0)
                 continue
-            ready = self.inputs.take_ready(limit=1)
+            ready = self.inputs.take_ready(limit=20)
             if not ready:
                 self._stop.wait(0.25)
                 continue
-            item = ready[0]
-            delivery = item.delivery or {}
-            src = delivery.get("source") or "telegram"
-            if src == "console":
-                CONSOLE.send_input(item.text, request_id=delivery.get("request_id"))
+            tg_items = []
+            for item in ready:
+                delivery = item.delivery or {}
+                src = delivery.get("source") or "telegram"
+                if src == "console":
+                    CONSOLE.send_input(item.text, request_id=delivery.get("request_id"))
+                else:
+                    tg_items.append(item)
+            if not tg_items:
                 continue
-            cid = int(delivery.get("chat_id") or load().get("chat_id") or 0)
+            # Короткое окно склейки (1.2с): если Денис шлёт серию сообщений подряд, объединяем их в один ответ.
+            if len(tg_items) == 1:
+                self._stop.wait(1.2)
+                for item in self.inputs.take_ready(limit=20):
+                    delivery = item.delivery or {}
+                    if (delivery.get("source") or "telegram") == "console":
+                        CONSOLE.send_input(item.text, request_id=delivery.get("request_id"))
+                    else:
+                        tg_items.append(item)
+            cid = int((tg_items[0].delivery or {}).get("chat_id") or load().get("chat_id") or 0)
             if not cid or not self._client:
                 continue
             typing_stop = threading.Event()
@@ -1287,8 +1480,13 @@ class Bridge:
             threading.Thread(target=_typing, daemon=True).start()
             abort_ev = threading.Event()
             self._abort = abort_ev
+            self._in_turn = True
             try:
-                prompt = self._prepare_prompt_with_attachments(item.text, delivery.get("attachments") or [])
+                prompts = [
+                    self._prepare_prompt_with_attachments(it.text, (it.delivery or {}).get("attachments") or [])
+                    for it in tg_items
+                ]
+                prompt = "\n\n".join(p for p in prompts if p)
                 wd = load().get("workdir") or "/root"
                 reply, _ = CONSOLE.ask(prompt, abort=abort_ev, timeout=1800, workdir=wd)
                 typing_stop.set()
@@ -1303,6 +1501,7 @@ class Bridge:
                     pass
             finally:
                 typing_stop.set()
+                self._in_turn = False
                 self._abort = None
 
     def _notice_loop(self):

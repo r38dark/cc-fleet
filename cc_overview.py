@@ -817,6 +817,9 @@ html:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-acc.open .fleet-live-n
 .fleet-compact-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;grid-column:1}
 .fleet-compact-prof{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:13px;font-size:11px;line-height:13px;font-weight:500;color:var(--fleet-muted)}
 .fleet-compact-prof:empty{display:none}
+.fleet-compact-plan{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;border:1px solid var(--fleet-line);font-size:10px;line-height:1.25;font-weight:600;color:var(--fleet-muted);vertical-align:middle}
+.fleet-compact-plan:empty{display:none}
+.fleet-compact-plan[data-free="1"]{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--fleet-line))}
 @media(min-width:1020px){
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-id{flex:0 0 var(--cid);box-sizing:border-box;max-width:none;padding-right:14px;border-right:1px solid var(--fleet-line)}
  html:root:root:root #fleetActiveAccounts.fleet-acc-mode .fleet-compact-id>.fleet-compact-name{flex:none;max-width:none;padding-right:0;border-right:0}
@@ -1594,14 +1597,21 @@ JS = r'''
   const end=resetDate(windows[0]),remaining=end?Math.max(0,Math.ceil((end.getTime()-Date.now())/60000)):null;
   const signature=JSON.stringify([slot,account,pending,remaining,liveYearFormat.format(new Date())]);if(liveSnapshots.get(engine)===signature)return;liveSnapshots.set(engine,signature);
   const name=account?(account.label||account.name||slot):slot?slot:pending?'Загрузка…':'Не выбран';
-  const displayName=engine==='claude'?provider:provider+' · '+name;
+  const hideSlot=engine==='claude'||(engine==='codex'&&(!name||/^gpt\d+$/i.test(String(name).trim())));
+  const displayName=hideSlot?provider:provider+' · '+name;
   putText(node.querySelector('.fleet-live-name'),displayName);
+  const planCode=engine==='codex'&&account?(account.lapsed?'FREE':String(account.plan||'').trim().toUpperCase()):'';
+  const planText=planCode&&planCode!=='?'&&planCode!=='UNKNOWN'?'тариф '+planCode:'';
   const issue=account&&(account.login_required||account.lapsed||account.error)?'Нужна проверка':account&&account.stale?'Данные устарели':'';
-  putText(node.querySelector('.fleet-live-email'),account?((account.email||slot)+(issue?' · '+issue:'')):slot?'Лимиты пока недоступны':pending?'Получаем сохранённые данные':'Нет активного аккаунта');
+  putText(node.querySelector('.fleet-live-email'),account?((account.email||slot)+(planText?' · '+planText:'')+(issue?' · '+issue:'')):slot?'Лимиты пока недоступны':pending?'Получаем сохранённые данные':'Нет активного аккаунта');
   node.dataset.state=issue?'warning':account?'ready':'empty';node.dataset.slot=slot||'';
   const compact=compactNodes[engine];compact.dataset.state=node.dataset.state;compact.dataset.slot=slot||'';
-  putText(compact.querySelector('.fleet-compact-name'),displayName);
-  compact.querySelector('.fleet-compact-name').title=provider+' · '+name+(account?.email?' · '+account.email:'');
+  const compactName=compact.querySelector('.fleet-compact-name');
+  putText(compactName,displayName);
+  let planEl=compact.querySelector('.fleet-compact-plan');
+  if(!planEl&&compactName){planEl=el('span','fleet-compact-plan');compactName.after(planEl)}
+  if(planEl){putText(planEl,planText);planEl.dataset.free=planCode==='FREE'?'1':'0'}
+  compactName.title=provider+(hideSlot?'':' · '+name)+(planText?' · '+planText:'')+(account?.email?' · '+account.email:'');
   putText(compact.querySelector('.fleet-compact-warning'),issue?(account.stale?'устарело':'проверить'):'');
   node.title=provider+' · '+name+(account?.email?' · '+account.email:'')+(issue?' · '+issue:'');
   windows.forEach((window,i)=>{

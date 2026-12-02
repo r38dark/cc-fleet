@@ -676,6 +676,16 @@ def _remember_conv(conv_id):
             _save_meta(meta)
 
 
+def inject_mid_turn(prompt):
+    """Пробросить дополнительное сообщение прямо в активную сессию agy во время хода."""
+    if quota_paused() or not _pid():
+        return False
+    text = _spill_long_prompt(_paste_text(prompt))
+    if not text:
+        return False
+    return _paste(text)
+
+
 def ask(prompt, abort=None, timeout=600, workdir=None, conv_id=None, on_conv_id=None):
     """Send prompt from Telegram into interactive agy screen and return (reply, conv_id)."""
     text = _spill_long_prompt(_paste_text(prompt))

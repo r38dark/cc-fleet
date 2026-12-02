@@ -218,10 +218,18 @@ function shortModel(raw){
   'gemini-3.8-flash-low':'3.8 Flash',
   'gemini-pro-orchestrator-neon':'Orchestrator Neon',
   'gemini-pro-orchestrator':'Orchestrator Carbon',
-  'gemini-pro-orchestrator-argon':'Orchestrator Argon'
+  'gemini-pro-orchestrator-argon':'Orchestrator Argon',
+  'claude-opus-5-5':'Opus 5.5',
+  'claude-opus-5-5-low':'Opus 5.5',
+  'claude-opus-5-5-medium':'Opus 5.5',
+  'claude-opus-5-5-high':'Opus 5.5',
+  'claude-sonnet-5-5':'Sonnet 5.5',
+  'claude-sonnet-5-5-low':'Sonnet 5.5',
+  'claude-sonnet-5-5-medium':'Sonnet 5.5',
+  'claude-sonnet-5-5-high':'Sonnet 5.5'
  };
  if(map[s.toLowerCase()])return map[s.toLowerCase()];
- return s.replace(/^gemini[\s-]+/i,'').replace(/\s*\((high|medium|low|xhigh|max)\)\s*$/i,'').trim()||s;
+ return s.replace(/^(?:gemini|claude)[\s-]+/i,'').replace(/\s*\((high|medium|low|xhigh|max)\)\s*$/i,'').trim()||s;
 }
 function gearIcon(){var g=$i('gear'),s=g&&g.querySelector('svg');return s?s.outerHTML:SVG_GEAR}
 
@@ -656,9 +664,10 @@ function openQuickModel(anchor){
  var models=dedup.length?dedup:[
   {id:'gemini-4-neon',name:'4 Neon',effs:['low','medium','high','xhigh']},
   {id:'gemini-4-carbon',name:'4 Carbon',effs:['low','medium','high']},
-  {id:'gemini-4-argon',name:'4 Argon',effs:['low','medium','high']},
   {id:'gemini-4-hydrogen',name:'4 Hydrogen',effs:['low','medium','high','xhigh']},
-  {id:'gemini-pro-orchestrator-neon',name:'Orchestrator Neon',effs:[]}
+  {id:'gemini-pro-orchestrator-neon',name:'Orchestrator Neon',effs:[]},
+  {id:'claude-opus-5-5',name:'Opus 5.5',effs:['low','medium','high']},
+  {id:'claude-sonnet-5-5',name:'Sonnet 5.5',effs:['low','medium','high']}
  ];
  var curDisp=shortModel(curM).toLowerCase();
  var activeEntry=models.find(function(m){return curM&&(baseFam(curM)===m.id||shortModel(m.name||m.id).toLowerCase()===curDisp);});

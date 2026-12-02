@@ -323,6 +323,37 @@ def cached_models():
         return list(_models_cache["models"]) if _models_cache["models"] is not None else None
 
 
+_FALLBACK_FAMILIES = [
+    ("Gemini 4 Neon", "gemini-4-neon"),
+    ("Gemini 4 Carbon", "gemini-4-carbon"),
+    ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
+    ("Orchestrator (Neon)", "gemini-pro-orchestrator-neon"),
+    ("Claude Opus 5.5", "claude-opus-5-5"),
+    ("Claude Sonnet 5.5", "claude-sonnet-5-5"),
+]
+
+
+def model_families(force=False):
+    """Вернуть список доступных семейств [(label, fam_id), ...] из живого `agy models` с запасным списком."""
+    models = fetch_models(find_bin(), force=force)
+    if not models:
+        return list(_FALLBACK_FAMILIES)
+    out = []
+    seen = set()
+    for item in models:
+        mid = str((item or {}).get("id") or "").strip()
+        if not mid:
+            continue
+        fam, _ = split_model_effort(mid)
+        if not fam or fam in seen:
+            continue
+        seen.add(fam)
+        raw_name = str((item or {}).get("name") or fam).strip()
+        label = re.sub(r"\s*\((?:low|medium|high|xhigh|max)\)\s*$", "", raw_name, flags=re.IGNORECASE).strip() or fam
+        out.append((label, fam))
+    return out or list(_FALLBACK_FAMILIES)
+
+
 def probe_usage(binary, timeout_sec=20.0):
     """Run an isolated PTY `/usage` probe against `agy` and parse live Gemini quotas."""
     if not binary:
@@ -345,7 +376,7 @@ def probe_usage(binary, timeout_sec=20.0):
         env["PATH"] = "/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
         proc = subprocess.Popen(
-            [binary, "--dangerously-skip-permissions"],
+            [binary, "--dangerously-skip-permissions", "--settings", '{"statusLine":null}'],
             stdin=slave_fd,
             stdout=slave_fd,
             stderr=slave_fd,
@@ -484,6 +515,10 @@ def fetch_account(binary, force=False):
         with _lock:
             _cache["data"] = dict(row)
             _cache["ts"] = now
+        try:
+            jsave("/tmp/agy_statusline_quota.json", {"ts": now, "windows": row["windows"]}, mode=0o644)
+        except Exception:
+            pass
     return row
 
 

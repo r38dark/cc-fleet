@@ -2,6 +2,26 @@
   "_comment": "История изменений для «⚙ Настройки → Обновления». Новые версии сверху. Каждый релиз добавляет сюда запись: v, date, ru/en {t: заголовок, p: до трёх коротких пунктов}.",
   "versions": [
     {
+      "v": "2.1.17",
+      "date": "2026-12-02",
+      "ru": {
+        "t": "Голос Antigravity, динамические модели, склейка сообщений и чистый бейдж Codex",
+        "p": [
+          "Telegram-бот Antigravity получил двусторонний голос (STT faster-whisper и локальный TTS Silero с тегом [VOICE]), склейку серии сообщений подряд и проброс уточнений прямо в активный ход.",
+          "Список моделей Antigravity подтягивается автоматически из agy models (включая Claude Opus 5.5 и Sonnet 5.5) в Telegram /model и в веб-балансере.",
+          "У блока Codex убрана устаревшая подпись GPT1 и добавлена плашка текущего тарифа (FREE / PRO / PLUS)."
+        ]
+      },
+      "en": {
+        "t": "Antigravity voice, dynamic models, message coalescing, and clean Codex plan badge",
+        "p": [
+          "Antigravity Telegram bridge adds bidirectional voice (faster-whisper STT and local Silero TTS with [VOICE] summary), message batching, and mid-turn steering.",
+          "Antigravity models auto-discover from agy models (including Claude Opus 5.5 and Sonnet 5.5) in Telegram /model and the web UI.",
+          "Codex tile removes legacy GPT1 label and displays the live subscription plan badge (FREE / PRO / PLUS)."
+        ]
+      }
+    },
+    {
       "v": "2.1.16",
       "date": "2026-11-30",
       "ru": {
